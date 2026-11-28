@@ -205,7 +205,7 @@ export function HomePage({
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-[#475569]">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-secondary">
           <div className="flex items-center gap-2">
             {connection.status === 'connected' ? (
               <CheckCircle2
@@ -235,10 +235,10 @@ export function HomePage({
       {/* סקירת 4 השלבים המאושרים */}
       <section aria-labelledby="stages-heading" className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 id="stages-heading" className="text-base font-semibold text-[#0F172A]">
+          <h2 id="stages-heading" className="text-base font-semibold text-ink-primary">
             מבנה התהליך (4 שלבים ממוקדים)
           </h2>
-          <span className="text-xs text-[#475569]">לפי מסמך האפיון הנעול</span>
+          <span className="text-xs text-ink-secondary">לפי מסמך האפיון הנעול</span>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -251,10 +251,10 @@ export function HomePage({
                     <IconComponent className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                   <div className="space-y-1">
-                    <h3 className="text-[15px] font-medium leading-6 text-[#0F172A]">
+                    <h3 className="text-[15px] font-medium leading-6 text-ink-primary">
                       {stage.title}
                     </h3>
-                    <p className="text-sm leading-relaxed text-[#475569]">{stage.description}</p>
+                    <p className="text-sm leading-relaxed text-ink-secondary">{stage.description}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -267,10 +267,10 @@ export function HomePage({
       <section aria-labelledby="design-preview-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 id="design-preview-heading" className="text-base font-semibold text-[#0F172A]">
+            <h2 id="design-preview-heading" className="text-base font-semibold text-ink-primary">
               תצוגה מקדימה למערכת העיצוב (אבן דרך 1)
             </h2>
-            <p className="text-sm text-[#475569]">
+            <p className="text-sm text-ink-secondary">
               בדיקת קריאות בעברית (RTL), תצוגה קומפקטית כברירת מחדל והרחבה בלחיצה.
             </p>
           </div>
@@ -309,7 +309,7 @@ export function HomePage({
               {personalGoals.map((goal) => (
                 <div
                   key={goal.id}
-                  className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3"
+                  className="rounded-xl border border-border-subtle bg-surface p-3"
                 >
                   {editingId === goal.id ? (
                     <div className="space-y-2">
@@ -333,7 +333,7 @@ export function HomePage({
                     </div>
                   ) : (
                     <div className="flex items-start justify-between gap-3">
-                      <p className="text-[15px] font-medium leading-6 text-[#0F172A]">
+                      <p className="text-[15px] font-medium leading-6 text-ink-primary">
                         {goal.content}
                       </p>
                       <div className="flex shrink-0 items-center gap-1">
@@ -401,13 +401,13 @@ export function HomePage({
               >
                 <div className="space-y-3">
                   <div className="space-y-1.5">
-                    <div className="text-xs font-medium text-[#0F172A]">
+                    <div className="text-xs font-medium text-ink-primary">
                       הניסוחים האישיים שהרכיבו את היעד:
                     </div>
                     {goal.authors.map((author) => (
                       <div
                         key={author.name}
-                        className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
+                        className="rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-ink-primary"
                       >
                         <span className="font-medium text-[#1D4ED8]">{author.name}: </span>
                         <span>{author.original}</span>
@@ -416,7 +416,7 @@ export function HomePage({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-[#0F172A]">התפלגות ציונים:</span>
+                    <span className="text-xs font-medium text-ink-primary">התפלגות ציונים:</span>
                     {goal.distribution.map((item) => (
                       <StatusBadge key={item.points} tone="neutral">
                         {item.points} נק׳: {item.count} מצביעים

@@ -70,6 +70,9 @@ it('retains a settings draft after realtime refresh and requires a matching serv
   </MemoryRouter></TooltipProvider>);
 
   await user.click(await screen.findByRole('tab', { name: /הגדרות/ }));
+  const location = screen.getByRole('navigation', { name: 'מיקום במערכת' });
+  expect(location).toHaveTextContent('שם מקורי');
+  expect(location.querySelector('[aria-current="page"]')).toHaveTextContent('הגדרות האירוע');
   const title = screen.getByRole('textbox', { name: 'שם האירוע' });
   await user.clear(title);
   await user.type(title, 'שם בעריכה');

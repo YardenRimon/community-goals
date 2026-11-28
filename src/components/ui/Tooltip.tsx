@@ -30,7 +30,7 @@ export function Tooltip({
           sideOffset={6}
           collisionPadding={12}
           className={cn(
-            'z-50 max-w-xs rounded-lg border border-[#E2E8F0] bg-[#0F172A] px-2.5 py-1.5 text-xs font-medium text-[#FFFFFF] shadow-md',
+            'z-50 max-w-xs rounded-lg border border-border-subtle bg-[#0F172A] px-2.5 py-1.5 text-xs font-medium text-[#FFFFFF] shadow-md',
             className,
           )}
         >

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Clock, KeyRound, Lock, Users } from 'lucide-react';
 import {
@@ -198,8 +199,8 @@ function EventLobby() {
   if ((loading && user) || authLoading) {
     return (
       <Card className="mx-auto max-w-2xl">
-        <CardContent className="p-6 text-center text-sm text-[#475569]">
-          טוען את לובי האירוע...
+        <CardContent className="p-6 text-center text-sm text-ink-secondary">
+          טוען את המתנה לשיבוץ...
         </CardContent>
       </Card>
     );
@@ -218,9 +219,13 @@ function EventLobby() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      <Breadcrumbs items={[
+        { label: eventRow.title },
+        { label: eventRow.status === 'locked' ? 'תוצאות האירוע' : 'המתנה לשיבוץ לשולחן' },
+      ]} />
       {loadError ? (
         <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          לא הצלחנו לעדכן את הלובי.
+          לא הצלחנו לעדכן את השיבוץ לשולחן.
           <Button variant="outline" onClick={() => void loadLobby()}>נסה שוב</Button>
         </div>
       ) : null}
@@ -232,7 +237,7 @@ function EventLobby() {
               <CardDescription>{eventRow.event_date}</CardDescription>
             </div>
             <StatusBadge tone={eventRow.status === 'locked' ? 'primary' : 'success'}>
-              {eventRow.status === 'locked' ? 'האירוע הסתיים – תוצאות סופיות' : 'לובי האירוע'}
+              {eventRow.status === 'locked' ? 'האירוע הסתיים · תוצאות סופיות' : 'המתנה לשיבוץ'}
             </StatusBadge>
           </div>
         </CardHeader>
@@ -251,10 +256,10 @@ function EventLobby() {
             <div className="flex items-start gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-4">
               <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
               <div className="space-y-1">
-                <div className="text-sm font-semibold text-[#0F172A]">
+                <div className="text-sm font-semibold text-ink-primary">
                   ממתין לשיבוץ לשולחן עבודה
                 </div>
-                <p className="text-sm text-[#475569]">
+                <p className="text-sm text-ink-secondary">
                   ברגע שמנהל האירוע ישבץ אותך לשולחן – המסך יעבור אוטומטית לשולחן שלך. ניתן גם
                   להזין כאן את קוד השולחן שעל השולחן שלך.
                 </p>
@@ -329,7 +334,7 @@ function EventLobby() {
           </CardHeader>
           <CardContent className="space-y-2.5">
             {finalGoals.length === 0 ? (
-              <p className="text-sm text-[#475569]">טרם פורסמו יעדים אחודים סופיים.</p>
+              <p className="text-sm text-ink-secondary">טרם פורסמו יעדים אחודים סופיים.</p>
             ) : (
               finalGoals.map((goal, idx) => (
                 <CompactGoalRow
@@ -337,7 +342,7 @@ function EventLobby() {
                   title={`${idx + 1}. ${goal.title}`}
                   primaryMetric={`${goal.supportingTablesCount} מתוך ${goal.totalEventTablesCount} שולחנות`}
                 >
-                  <div className="space-y-1.5 text-sm text-[#475569]">
+                  <div className="space-y-1.5 text-sm text-ink-secondary">
                     <div>שולחנות תומכים: {goal.tableNames.join(', ')}</div>
                     {goal.notes ? <div>הערות סיכום: {goal.notes}</div> : null}
                   </div>

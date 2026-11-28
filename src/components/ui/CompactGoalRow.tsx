@@ -42,8 +42,8 @@ export function CompactGoalRow({
   return (
     <div
       className={cn(
-        'rounded-xl border bg-[#FFFFFF] transition-colors',
-        isExpanded ? 'border-[#1D4ED8]/40' : 'border-[#E2E8F0]',
+        'rounded-xl border bg-surface transition-colors',
+        isExpanded ? 'border-[#1D4ED8]/40' : 'border-border-subtle',
         className,
       )}
     >
@@ -61,17 +61,17 @@ export function CompactGoalRow({
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2',
             )}
           >
-            <span className="min-w-0 flex-1 text-[15px] font-medium leading-[1.5] text-[#0F172A]">
+            <span className="min-w-0 flex-1 text-[15px] font-medium leading-[1.5] text-ink-primary">
               {title}
             </span>
 
             <span className="flex shrink-0 items-center gap-2.5">
               {primaryMetric ? (
-                <span className="text-xs font-medium text-[#475569]">{primaryMetric}</span>
+                <span className="text-xs font-medium text-ink-secondary">{primaryMetric}</span>
               ) : null}
               <ChevronDown
                 className={cn(
-                  'h-[18px] w-[18px] shrink-0 text-[#475569] transition-transform duration-150',
+                  'h-[18px] w-[18px] shrink-0 text-ink-secondary transition-transform duration-150',
                   isExpanded && 'rotate-180 text-[#1D4ED8]',
                 )}
                 strokeWidth={1.75}
@@ -81,11 +81,11 @@ export function CompactGoalRow({
           </button>
         ) : (
           <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-            <span className="min-w-0 flex-1 text-[15px] font-medium leading-[1.5] text-[#0F172A]">
+            <span className="min-w-0 flex-1 text-[15px] font-medium leading-[1.5] text-ink-primary">
               {title}
             </span>
             {primaryMetric ? (
-              <span className="shrink-0 text-xs font-medium text-[#475569]">{primaryMetric}</span>
+              <span className="shrink-0 text-xs font-medium text-ink-secondary">{primaryMetric}</span>
             ) : null}
           </div>
         )}
@@ -94,7 +94,7 @@ export function CompactGoalRow({
       {hasDetails && isExpanded ? (
         <div
           id={panelId}
-          className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-3 text-sm text-[#475569] rounded-b-xl"
+          className="border-t border-border-subtle bg-page px-3.5 py-3 text-sm text-ink-secondary rounded-b-xl"
         >
           {children}
         </div>

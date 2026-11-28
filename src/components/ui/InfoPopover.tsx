@@ -27,9 +27,9 @@ export function InfoPopover({
           type="button"
           aria-label={label}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1.5',
-            'text-sm font-medium text-[#475569] transition-colors',
-            'hover:bg-[#F8FAFC] hover:text-[#0F172A]',
+            'inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5',
+            'text-sm font-medium text-ink-secondary transition-colors',
+            'hover:bg-page hover:text-ink-primary',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1',
             triggerClassName,
           )}
@@ -47,13 +47,13 @@ export function InfoPopover({
           sideOffset={8}
           collisionPadding={16}
           className={cn(
-            'z-50 w-[min(320px,calc(100vw-2rem))] rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3.5 text-right shadow-lg',
+            'z-50 w-[min(320px,calc(100vw-2rem))] rounded-xl border border-border-subtle bg-surface p-3.5 text-right shadow-lg',
             'focus-visible:outline-none',
           )}
         >
           <div className="flex items-start justify-between gap-2">
             {title ? (
-              <div className="text-[15px] font-medium leading-6 text-[#0F172A]">{title}</div>
+              <div className="text-[15px] font-medium leading-6 text-ink-primary">{title}</div>
             ) : (
               <span className="sr-only">{label}</span>
             )}
@@ -61,13 +61,13 @@ export function InfoPopover({
               <button
                 type="button"
                 aria-label="סגור חלונית מידע"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-panel hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
               >
                 <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </Popover.Close>
           </div>
-          <div className="mt-1.5 text-sm leading-relaxed text-[#475569]">{children}</div>
+          <div className="mt-1.5 text-sm leading-relaxed text-ink-secondary">{children}</div>
           <Popover.Arrow className="fill-[#FFFFFF]" />
         </Popover.Content>
       </Popover.Portal>

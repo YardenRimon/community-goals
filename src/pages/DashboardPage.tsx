@@ -51,7 +51,7 @@ export interface DashboardPageProps {
 const STATUS_LABELS: Record<EventStatus, { label: string; tone: 'neutral' | 'success' | 'primary' }> = {
   draft: { label: 'טיוטה', tone: 'neutral' },
   active: { label: 'פעיל', tone: 'success' },
-  locked: { label: 'נעול במאגר', tone: 'primary' },
+  locked: { label: 'הסתיים · התוצאות פורסמו', tone: 'primary' },
 };
 
 export function DashboardPage({
@@ -350,7 +350,7 @@ export function DashboardPage({
   if (loading) {
     return (
       <Card>
-        <CardContent className="p-6 text-center text-sm text-[#475569]">
+        <CardContent className="p-6 text-center text-sm text-ink-secondary">
           טוען נתוני מערכת...
         </CardContent>
       </Card>
@@ -424,7 +424,7 @@ export function DashboardPage({
               <CardTitle>הצטרפות באמצעות קוד גישה</CardTitle>
             </div>
             <CardDescription>
-              הזן קוד שולחן (למשתתפים), קוד מנחה שולחן, קוד לובי אירוע או קוד מנהל אירוע.
+              הזן את הקוד שקיבלת להצטרפות לאירוע או לשולחן.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -451,7 +451,7 @@ export function DashboardPage({
       {/* האירועים והשולחנות שלי (עבור משתתפים, מנחי שולחן ומנהלי אירוע) */}
       {connection.status === 'connected' && myParticipations.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="text-base font-semibold text-[#0F172A]">האירועים והשולחנות שלי</h2>
+          <h2 className="text-base font-semibold text-ink-primary">האירועים והשולחנות שלי</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {myParticipations.map((item) => {
               const statusMeta = STATUS_LABELS[item.event.status];
@@ -460,11 +460,11 @@ export function DashboardPage({
                   <CardContent className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-xs text-[#475569]">{item.organizationName}</div>
-                        <div className="text-base font-semibold text-[#0F172A]">
+                        <div className="text-xs text-ink-secondary">{item.organizationName}</div>
+                        <div className="text-base font-semibold text-ink-primary">
                           {item.event.title}
                         </div>
-                        <div className="mt-0.5 text-xs text-[#475569]">{item.event.event_date}</div>
+                        <div className="mt-0.5 text-xs text-ink-secondary">{item.event.event_date}</div>
                       </div>
                       <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                     </div>
@@ -495,7 +495,7 @@ export function DashboardPage({
                           variant={item.isManager ? 'outline' : 'primary'}
                           onClick={() => navigate(`/events/${item.event.id}/lobby`)}
                         >
-                          {item.event.status === 'locked' ? 'צפה בתוצר האירוע' : 'לובי האירוע וסטטוס שיבוץ'}
+                          {item.event.status === 'locked' ? 'צפייה בתוצאות האירוע' : 'בדיקת שיבוץ לשולחן'}
                         </Button>
                       )}
                     </div>
@@ -509,9 +509,9 @@ export function DashboardPage({
 
       {/* אזור מנהל מערכת: הקמת ארגונים, פתיחת אירועים ומאגר ידע רב-שנתי */}
       {connection.status === 'connected' && isSuperAdmin ? (
-        <div className="space-y-5 border-t border-[#E2E8F0] pt-5">
+        <div className="space-y-5 border-t border-border-subtle pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[#0F172A]">
+            <h2 className="text-base font-semibold text-ink-primary">
               ניהול מערכת: ארגונים, הקמת אירועים ומאגר הידע
             </h2>
             <StatusBadge tone="primary">הרשאת מנהל מערכת</StatusBadge>
@@ -538,7 +538,7 @@ export function DashboardPage({
               <CardContent>
                 <form onSubmit={handleCreateOrganization} className="space-y-3">
                   <div className="space-y-1">
-                    <label className="block text-sm font-medium text-[#0F172A]">שם הארגון / הקהילה</label>
+                    <label className="block text-sm font-medium text-ink-primary">שם הארגון / הקהילה</label>
                     <Input
                       value={newOrgName}
                       onChange={(e) => setNewOrgName(e.target.value)}
@@ -546,7 +546,7 @@ export function DashboardPage({
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="block text-sm font-medium text-[#0F172A]">
+                    <label className="block text-sm font-medium text-ink-primary">
                       הערות רקע (אופציונלי)
                     </label>
                     <Input
@@ -577,11 +577,11 @@ export function DashboardPage({
               <CardContent>
                 <form onSubmit={handleCreateEvent} className="space-y-3">
                   <div className="space-y-1">
-                    <label className="block text-sm font-medium text-[#0F172A]">ארגון משויך</label>
+                    <label className="block text-sm font-medium text-ink-primary">ארגון משויך</label>
                     <select
                       value={selectedOrgId}
                       onChange={(e) => setSelectedOrgId(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-sm text-[#0F172A]"
+                      className="h-10 w-full rounded-lg border border-border-subtle bg-surface px-3 text-sm text-ink-primary"
                     >
                       {organizations.length === 0 ? (
                         <option value="">הקם ארגון תחילה</option>
@@ -596,7 +596,7 @@ export function DashboardPage({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-sm font-medium text-[#0F172A]">שם האירוע</label>
+                    <label className="block text-sm font-medium text-ink-primary">שם האירוע</label>
                     <Input
                       value={newEventTitle}
                       onChange={(e) => setNewEventTitle(e.target.value)}
@@ -606,7 +606,7 @@ export function DashboardPage({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="block text-sm font-medium text-[#0F172A]">תאריך האירוע</label>
+                      <label className="block text-sm font-medium text-ink-primary">תאריך האירוע</label>
                       <Input
                         type="date"
                         dir="ltr"
@@ -615,7 +615,7 @@ export function DashboardPage({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="block text-sm font-medium text-[#0F172A]">כמות שולחנות</label>
+                      <label className="block text-sm font-medium text-ink-primary">כמות שולחנות</label>
                       <Input
                         type="number"
                         min={1}
@@ -707,7 +707,7 @@ export function DashboardPage({
                   <select
                     value={filterOrgId}
                     onChange={(e) => setFilterOrgId(e.target.value)}
-                    className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 text-sm text-[#0F172A]"
+                    className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
                     aria-label="סינון לפי ארגון"
                   >
                     <option value="all">כל הארגונים</option>
@@ -721,20 +721,20 @@ export function DashboardPage({
                   <select
                     value={filterStatus}
                     onChange={(e) => setFilterStatus(e.target.value)}
-                    className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 text-sm text-[#0F172A]"
+                    className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
                     aria-label="סינון לפי סטטוס"
                   >
                     <option value="all">כל הסטטוסים</option>
                     <option value="active">פעיל</option>
                     <option value="draft">טיוטה</option>
-                    <option value="locked">נעול במאגר</option>
+                    <option value="locked">הסתיים · התוצאות פורסמו</option>
                   </select>
                 </div>
               </div>
             </CardHeader>
             <CardContent className="space-y-2.5">
               {dataLoading ? (
-                <p className="text-sm text-[#475569]">טוען אירועים...</p>
+                <p className="text-sm text-ink-secondary">טוען אירועים...</p>
               ) : filteredEvents.length === 0 ? (
                 <EmptyState
                   icon={<Calendar className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
@@ -747,16 +747,16 @@ export function DashboardPage({
                   return (
                     <div
                       key={ev.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3"
                     >
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[15px] font-medium text-[#0F172A]">{ev.title}</span>
+                          <span className="text-[15px] font-medium text-ink-primary">{ev.title}</span>
                           <StatusBadge tone={statusMeta.tone}>{statusMeta.label}</StatusBadge>
                         </div>
-                        <div className="text-xs text-[#475569]">
-                          {orgMap.get(ev.organization_id) ?? 'ארגון'} • {ev.event_date} • קוד לובי:{' '}
-                          <span dir="ltr" className="font-mono font-medium text-[#0F172A]">
+                        <div className="text-xs text-ink-secondary">
+                          {orgMap.get(ev.organization_id) ?? 'ארגון'} • {ev.event_date} • קוד הצטרפות:{' '}
+                          <span dir="ltr" className="font-mono font-medium text-ink-primary">
                             {ev.participant_lobby_code}
                           </span>
                         </div>
@@ -797,11 +797,11 @@ export function DashboardPage({
                 {allProfiles.map((pr) => (
                   <div
                     key={pr.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] px-3.5 py-2.5"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle px-3.5 py-2.5"
                   >
                     <div>
-                      <div className="text-sm font-medium text-[#0F172A]">{pr.display_name_he}</div>
-                      <div className="text-xs text-[#475569]" dir="ltr">
+                      <div className="text-sm font-medium text-ink-primary">{pr.display_name_he}</div>
+                      <div className="text-xs text-ink-secondary" dir="ltr">
                         {pr.email ?? 'משתתף כניסה מהירה'}
                       </div>
                     </div>

@@ -11,10 +11,10 @@ export interface StatusBadgeProps {
 }
 
 const toneClasses: Record<StatusTone, string> = {
-  neutral: 'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]',
-  primary: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
-  success: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
-  warning: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+  neutral: 'bg-panel text-ink-secondary border-border-subtle',
+  primary: 'bg-blue-100 text-blue-900 border-blue-300',
+  success: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  warning: 'bg-amber-100 text-amber-900 border-amber-300',
 };
 
 export function StatusBadge({

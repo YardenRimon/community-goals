@@ -68,8 +68,8 @@ function SortableBallotItem({
     <div
       ref={setNodeRef}
       style={style}
-      className={`flex items-center gap-2.5 rounded-xl border bg-[#FFFFFF] p-3 ${
-        isDragging ? 'border-[#1D4ED8] opacity-70 shadow-md' : 'border-[#E2E8F0]'
+      className={`flex items-center gap-2.5 rounded-xl border bg-surface p-3 ${
+        isDragging ? 'border-[#1D4ED8] opacity-70 shadow-md' : 'border-border-subtle'
       }`}
     >
       <button
@@ -77,7 +77,7 @@ function SortableBallotItem({
         {...attributes}
         {...listeners}
         disabled={disabled}
-        className="inline-flex size-11 shrink-0 touch-none cursor-grab items-center justify-center rounded text-[#475569] hover:bg-[#F1F5F9] active:cursor-grabbing"
+        className="inline-flex size-11 shrink-0 touch-none cursor-grab items-center justify-center rounded text-ink-secondary hover:bg-panel active:cursor-grabbing"
         aria-label="גרור לשינוי סדר"
       >
         <GripVertical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -88,7 +88,7 @@ function SortableBallotItem({
         <span className="text-xs opacity-90">{points} נק׳</span>
       </div>
 
-      <div className="min-w-0 flex-1 break-words text-[16px] font-medium leading-snug text-[#0F172A]">
+      <div className="min-w-0 flex-1 break-words text-[16px] font-medium leading-snug text-ink-primary">
         {title}
       </div>
 
@@ -97,7 +97,7 @@ function SortableBallotItem({
           type="button"
           disabled={disabled || rankIndex === 0}
           onClick={() => onMove(rankIndex, rankIndex - 1)}
-          className="flex size-11 items-center justify-center rounded border border-border-subtle text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30"
+          className="flex size-11 items-center justify-center rounded border border-border-subtle text-ink-secondary hover:bg-page disabled:opacity-30"
           aria-label="העלה מקום בדירוג"
         >
           <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -106,7 +106,7 @@ function SortableBallotItem({
           type="button"
           disabled={disabled || rankIndex === totalCount - 1}
           onClick={() => onMove(rankIndex, rankIndex + 1)}
-          className="flex size-11 items-center justify-center rounded border border-border-subtle text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30"
+          className="flex size-11 items-center justify-center rounded border border-border-subtle text-ink-secondary hover:bg-page disabled:opacity-30"
           aria-label="הורד מקום בדירוג"
         >
           <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -224,16 +224,16 @@ export function MobileVotingPanel({
         onValueChange={(v) => setSubStep(v as 'select' | 'reorder')}
         dir="rtl"
       >
-        <Tabs.List className="grid w-full grid-cols-2 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
+        <Tabs.List className="grid w-full grid-cols-2 rounded-xl border border-border-subtle bg-panel p-1">
           <Tabs.Trigger
             value="select"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#FFFFFF] data-[state=active]:text-[#0F172A]"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-surface data-[state=active]:text-ink-primary"
           >
             1. בחירת יעדים ({selectedGoalIds.length}/{effectiveRequired})
           </Tabs.Trigger>
           <Tabs.Trigger
             value="reorder"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#FFFFFF] data-[state=active]:text-[#0F172A]"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-surface data-[state=active]:text-ink-primary"
           >
             2. סידור דירוג ושליחה
           </Tabs.Trigger>
@@ -260,7 +260,7 @@ export function MobileVotingPanel({
                     className={`flex size-11 flex-col items-center justify-center rounded-lg border-2 text-xs font-semibold transition ${
                       isSelected
                         ? 'border-[#1D4ED8] bg-[#1D4ED8] text-[#FFFFFF]'
-                        : 'border-[#CBD5E1] bg-[#FFFFFF] text-transparent hover:border-[#1D4ED8]'
+                        : 'border-[#CBD5E1] bg-surface text-transparent hover:border-[#1D4ED8]'
                     }`}
                     aria-pressed={isSelected}
                     aria-label={isSelected ? `בטל בחירת ${g.title}` : `בחר את ${g.title}`}
@@ -279,13 +279,13 @@ export function MobileVotingPanel({
                 }
               >
                 <div className="space-y-1.5">
-                  <div className="text-xs font-medium text-[#0F172A]">
+                  <div className="text-xs font-medium text-ink-primary">
                     הניסוחים האישיים והמציעים:
                   </div>
                   {g.authors.map((a, idx) => (
                     <div
                       key={`${a.participantId}-${idx}`}
-                      className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
+                      className="rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-ink-primary"
                     >
                       <span className="font-medium text-[#1D4ED8]">{a.name}: </span>
                       <span>{a.originalContent}</span>
@@ -306,7 +306,7 @@ export function MobileVotingPanel({
         <Tabs.Content value="reorder" className="mt-3 space-y-3">
           {selectedGoalIds.length === 0 ? (
             <Card>
-              <CardContent className="p-4 text-center text-sm text-[#475569]">
+              <CardContent className="p-4 text-center text-sm text-ink-secondary">
                 סמן יעדים בלשונית הראשונה כדי לסדר את הדירוג שלהם כאן.
               </CardContent>
             </Card>
