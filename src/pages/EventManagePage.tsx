@@ -766,6 +766,9 @@ export function EventManagePage() {
     showToast('קובץ האקסל המלא ירד למחשב שלך');
   }
 
+  const localToday = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jerusalem' });
+  const eventDateLocked = eventRow.status === 'locked' || eventRow.event_date < localToday;
+
   const lobbyParticipants = participants.filter((p) => !p.table_id);
   const seatedParticipants = participants.filter((p) => Boolean(p.table_id));
 
@@ -1635,9 +1638,13 @@ export function EventManagePage() {
                     <Input
                       type="date"
                       dir="ltr"
+                      disabled={eventDateLocked}
                       value={settingsDate}
                       onChange={(e) => setSettingsDate(e.target.value)}
                     />
+                    {eventDateLocked ? (
+                      <p className="text-[13px] text-slate-600">תאריך של אירוע שעבר או ננעל נשמר במאגר.</p>
+                    ) : null}
                   </div>
                 </div>
 
