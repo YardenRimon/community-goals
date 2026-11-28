@@ -360,7 +360,7 @@ export function DashboardPage({
   if (!user) {
     return (
       <div className="py-5 sm:py-10">
-        <AuthCard />
+        <AuthCard description="יעדים קהילתיים עוזרת לקהילות לאסוף יעדים באירועים, לאחד רעיונות בקבוצות, לדרג אותם ולשמור את תוצרי האירוע." />
       </div>
     );
   }
