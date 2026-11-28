@@ -77,33 +77,25 @@ function EventLobby() {
       if (ev?.status === 'locked') {
         const [{ data: interGoals, error: interGoalsError }, { data: groupGoals, error: groupGoalsError }] = await Promise.all([
           supabase.from('inter_group_unified_goals').select('*').eq('event_id', eventId),
-          supabase
-            .from('group_unified_goals')
-            .select('id, table_id, title, inter_group_unified_goal_id')
-            .eq('event_id', eventId)
-            .not('inter_group_unified_goal_id', 'is', null),
+          supabase.rpc('read_published_event_results', { p_event_id: eventId }),
         ]);
 
         if (request !== loadSequence.current) return;
         if (interGoalsError || groupGoalsError) throw interGoalsError ?? groupGoalsError;
 
-        const tableMap = new Map((tbls ?? []).map((t) => [t.table_id, t]));
-        const linked: Stage4GroupGoalInput[] = (groupGoals ?? []).map((gg) => {
-          const tbl = tableMap.get(gg.table_id);
-          return {
-            id: gg.id,
-            tableId: gg.table_id,
-            tableNumber: tbl?.table_number ?? 0,
-            tableName: tbl?.name ?? 'שולחן',
-            title: gg.title,
-            interGroupUnifiedGoalId: gg.inter_group_unified_goal_id,
-            pointsEarned: 0,
-            votersCount: 0,
-            tableVotersTotal: 0,
-            tableMaxPointsPerGoal: ev.votes_per_participant,
-            authors: [],
-          };
-        });
+        const linked: Stage4GroupGoalInput[] = (groupGoals ?? []).map((goal) => ({
+          id: goal.id,
+          tableId: goal.table_id,
+          tableNumber: goal.table_number,
+          tableName: goal.table_name,
+          title: goal.title,
+          interGroupUnifiedGoalId: goal.inter_group_unified_goal_id,
+          pointsEarned: Number(goal.points_earned),
+          votersCount: Number(goal.voters_count),
+          tableVotersTotal: Number(goal.table_voters_total),
+          tableMaxPointsPerGoal: goal.table_max_points_per_goal,
+          authors: [],
+        }));
 
         setFinalGoals(
           computeInterGroupMetrics(

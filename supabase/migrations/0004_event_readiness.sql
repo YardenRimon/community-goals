@@ -85,7 +85,7 @@ begin
   for update of t;
 
   select * into goal from public.personal_goals where id = p_goal_id;
-  if tbl.id is null or tbl.current_stage <> 2 or tbl.voting_locked
+  if tbl.id is null or goal.id is null or tbl.current_stage <> 2 or tbl.voting_locked
     or goal.box_state not in ('proposal', 'unified')
     or not (public.can_manage_table_goals(tbl.id, tbl.event_id)
       or (goal.box_state = 'proposal' and public.is_own_participant(goal.author_participant_id))) then
@@ -504,3 +504,57 @@ $$;
 create or replace trigger trg_prevent_past_event_date_changes
 before update of event_date on public.events
 for each row execute function public.prevent_past_event_date_changes();
+
+drop policy if exists "group_votes_select_member_facilitator_or_admin" on public.group_votes;
+create policy "group_votes_select_after_lock_or_own_or_manager"
+on public.group_votes for select to authenticated
+using (
+  public.is_super_admin()
+  or public.is_event_manager(event_id)
+  or public.is_table_facilitator(table_id)
+  or public.is_own_participant(voter_participant_id)
+  or (
+    public.is_table_member(table_id)
+    and exists (select 1 from public.event_tables t where t.id = group_votes.table_id and t.voting_locked)
+  )
+  or (
+    public.is_event_facilitator(event_id)
+    and exists (select 1 from public.event_tables t where t.id = group_votes.table_id and t.voting_locked)
+  )
+);
+
+create or replace function public.read_published_event_results(p_event_id uuid)
+returns table (
+  id uuid,
+  table_id uuid,
+  table_number int,
+  table_name text,
+  title text,
+  inter_group_unified_goal_id uuid,
+  points_earned bigint,
+  voters_count bigint,
+  table_voters_total bigint,
+  table_max_points_per_goal int
+)
+language sql stable security definer set search_path = ''
+as $$
+  select g.id, t.id, t.table_number, t.name, g.title, g.inter_group_unified_goal_id,
+    coalesce(s.points, 0), s.voters, b.voters,
+    least(e.votes_per_participant, (select count(*)::int from public.group_unified_goals candidates where candidates.table_id = t.id))
+  from public.events e
+  join public.event_tables t on t.event_id = e.id
+  join public.group_unified_goals g on g.table_id = t.id and g.event_id = e.id
+  join public.inter_group_unified_goals i on i.id = g.inter_group_unified_goal_id and i.event_id = e.id
+  cross join lateral (
+    select sum(v.points) as points, count(v.id) as voters
+    from public.group_votes v where v.group_unified_goal_id = g.id and v.table_id = t.id
+  ) s
+  cross join lateral (
+    select count(distinct v.voter_participant_id) as voters
+    from public.group_votes v where v.table_id = t.id
+  ) b
+  where e.id = p_event_id and e.status = 'locked'
+    and (public.is_event_member(e.id) or public.is_event_manager(e.id) or public.is_super_admin());
+$$;
+revoke all on function public.read_published_event_results(uuid) from public, anon, authenticated;
+grant execute on function public.read_published_event_results(uuid) to authenticated;

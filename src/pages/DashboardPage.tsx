@@ -80,6 +80,8 @@ export function DashboardPage({
   const [newOrgNotes, setNewOrgNotes] = React.useState('');
   const [orgBusy, setOrgBusy] = React.useState(false);
 
+  const [editingOrganization, setEditingOrganization] = React.useState<OrganizationRow | null>(null);
+
   // Create Event form
   const [selectedOrgId, setSelectedOrgId] = React.useState('');
   const [newEventTitle, setNewEventTitle] = React.useState('');
@@ -231,6 +233,27 @@ export function DashboardPage({
       if (data) {
         setSelectedOrgId(data.id);
       }
+      await loadDashboardData();
+    } finally {
+      setOrgBusy(false);
+    }
+  }
+
+  async function handleSaveOrganization(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase || !isSuperAdmin || !editingOrganization?.name.trim()) return;
+    setAdminError(null);
+    setOrgBusy(true);
+    try {
+      const { error } = await supabase
+        .from('organizations')
+        .update({ name: editingOrganization.name.trim(), notes: editingOrganization.notes?.trim() || null })
+        .eq('id', editingOrganization.id);
+      if (error) {
+        setAdminError(error.message);
+        return;
+      }
+      setEditingOrganization(null);
       await loadDashboardData();
     } finally {
       setOrgBusy(false);
@@ -456,7 +479,7 @@ export function DashboardPage({
                         </Button>
                       ) : null}
 
-                      {item.tableId ? (
+                      {item.tableId && item.event.status !== 'locked' ? (
                         <Button
                           size="sm"
                           variant={item.isManager ? 'outline' : 'primary'}
@@ -472,7 +495,7 @@ export function DashboardPage({
                           variant={item.isManager ? 'outline' : 'primary'}
                           onClick={() => navigate(`/events/${item.event.id}/lobby`)}
                         >
-                          לובי האירוע וסטטוס שיבוץ
+                          {item.event.status === 'locked' ? 'צפה בתוצר האירוע' : 'לובי האירוע וסטטוס שיבוץ'}
                         </Button>
                       )}
                     </div>
@@ -617,8 +640,60 @@ export function DashboardPage({
             </Card>
           </div>
 
-          {/* מאגר האירועים והידע הארגוני */}
           <Card>
+            <CardHeader>
+              <CardTitle>כל הארגונים ({organizations.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {organizations.map((org) => (
+                <div key={org.id} className="rounded-lg border border-slate-200 p-3">
+                  {editingOrganization?.id === org.id ? (
+                    <form className="space-y-2" onSubmit={handleSaveOrganization}>
+                      <Input
+                        aria-label="שם הארגון"
+                        value={editingOrganization.name}
+                        onChange={(e) => setEditingOrganization({ ...editingOrganization, name: e.target.value })}
+                      />
+                      <Input
+                        aria-label="הערות על הארגון"
+                        value={editingOrganization.notes ?? ''}
+                        onChange={(e) => setEditingOrganization({ ...editingOrganization, notes: e.target.value })}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="submit" size="sm" loading={orgBusy} disabled={!editingOrganization.name.trim()}>
+                          שמור שינויים
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setEditingOrganization(null)}>ביטול</Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-medium">{org.name}</p>
+                        {org.notes ? <p className="text-sm text-slate-600">{org.notes}</p> : null}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" onClick={() => setEditingOrganization(org)}>ערוך ארגון</Button>
+                        <Button size="sm" variant="outline" onClick={() => {
+                          setFilterOrgId(org.id);
+                          setFilterStatus('all');
+                          document.getElementById('event-catalog')?.scrollIntoView({ block: 'start' });
+                        }}>
+                          כל אירועי הארגון ({allEvents.filter((ev) => ev.organization_id === org.id).length})
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {!dataLoading && organizations.length === 0 ? (
+                <p className="text-sm text-slate-600">עדיין לא הוקמו ארגונים.</p>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          {/* מאגר האירועים והידע הארגוני */}
+          <Card id="event-catalog">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

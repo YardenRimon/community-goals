@@ -272,12 +272,9 @@ function TableWorkspace() {
   const isFacilitator = canManageTable && (!canChooseTableView || (tableView ?? defaultTableView) === 'manage');
 
   const manualParticipants = participants.filter((p) => p.user_id === null);
-  const actingParticipant = isFacilitator
-    ? participants.find((p) => p.id === actingParticipantId && (p.user_id === null || p.user_id === user?.id))
-      ?? myParticipant
-      ?? participants.find((p) => p.user_id === null)
-      ?? null
-    : myParticipant;
+  const actingParticipant =
+    (isFacilitator ? manualParticipants.find((p) => p.id === actingParticipantId) : undefined)
+    ?? myParticipant;
 
   const draftScope = user && tableId && actingParticipant
     ? JSON.stringify([user.id, tableId, actingParticipant.id])
@@ -709,8 +706,9 @@ function TableWorkspace() {
           <Button
             size="sm"
             variant="outline"
+            disabled={busy || submittingBallot}
             onClick={() => {
-              setActingParticipantId('');
+              switchActingParticipant('');
               setTableView(isFacilitator ? 'participate' : 'manage');
             }}
           >

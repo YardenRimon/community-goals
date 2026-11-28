@@ -852,6 +852,9 @@ function EventManage() {
     showToast('קובץ האקסל המלא ירד למחשב שלך');
   }
 
+  const localToday = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jerusalem' });
+  const eventDateLocked = eventRow.status === 'locked' || eventRow.event_date < localToday;
+
   const lobbyParticipants = participants.filter((p) => !p.table_id);
   const seatedParticipants = participants.filter((p) => Boolean(p.table_id));
 
@@ -1726,10 +1729,14 @@ function EventManage() {
                       label="תאריך האירוע"
                       type="date"
                       dir="ltr"
+                      disabled={eventDateLocked}
                       value={settingsDraft.event_date ?? eventRow.event_date}
                       onChange={(e) => changeSetting('event_date', e.target.value)}
                       required
                     />
+                    {eventDateLocked ? (
+                      <p className="text-[13px] text-slate-600">תאריך של אירוע שעבר או ננעל נשמר במאגר.</p>
+                    ) : null}
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

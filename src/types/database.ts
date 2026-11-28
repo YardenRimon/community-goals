@@ -634,6 +634,21 @@ export interface Database {
         Args: { p_table_id: string; p_title: string };
         Returns: string;
       };
+      read_published_event_results: {
+        Args: { p_event_id: string };
+        Returns: {
+          id: string;
+          table_id: string;
+          table_number: number;
+          table_name: string;
+          title: string;
+          inter_group_unified_goal_id: string;
+          points_earned: number;
+          voters_count: number;
+          table_voters_total: number;
+          table_max_points_per_goal: number;
+        }[];
+      };
       set_table_voting_lock: {
         Args: { p_table_id: string; p_locked: boolean };
         Returns: undefined;
