@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, QrCode, UserCheck } from 'lucide-react';
 import { AuthCard } from '@/components/auth/AuthCard';
 import {
@@ -37,6 +37,7 @@ const TARGET_ROLE_LABELS: Record<AccessTargetType, string> = {
 
 export function JoinPage() {
   const [searchParams] = useSearchParams();
+  const { state } = useLocation();
   const navigate = useNavigate();
   const { user, profile, providers, isAnonymous, loading: authLoading, signInQuickGuest } = useAuth();
 
@@ -48,7 +49,7 @@ export function JoinPage() {
   const [loadingPreview, setLoadingPreview] = React.useState(true);
 
   const [guestName, setGuestName] = React.useState('');
-  const [authTab, setAuthTab] = React.useState<'quick' | 'account'>('quick');
+  const [authTab, setAuthTab] = React.useState<'quick' | 'account'>(state?.returnedFromGoogle ? 'account' : 'quick');
   const [joining, setJoining] = React.useState(false);
   const [joinError, setJoinError] = React.useState<string | null>(null);
   const [guestError, setGuestError] = React.useState<string | null>(null);
@@ -113,8 +114,8 @@ export function JoinPage() {
   // שיוך אוטומטי אם המשתמש כבר מחובר ואימת את שמו בעברית
   React.useEffect(() => {
     if (!authLoading && user && profile?.name_confirmed && preview && !joining && !joinError) {
-      if (preview.target_type === 'event_manager' && isAnonymous) {
-        setJoinError('תפקיד מנהל אירוע דורש התחברות עם אימייל או Google (ולא כניסה כאורח).');
+      if (isAnonymous && (!preview.allow_quick_join || preview.target_type === 'event_manager' || preview.target_type === 'table_facilitator')) {
+        setJoinError('יש להתנתק מחשבון האורח ולהתחבר עם אימייל או Google כדי להשתמש בקישור הזה.');
         return;
       }
       void completeJoin();
@@ -166,6 +167,7 @@ export function JoinPage() {
 
   const quickJoinAllowed =
     providers.anonymous &&
+    preview.event_status === 'active' &&
     preview.allow_quick_join &&
     (preview.target_type === 'table_participant' || preview.target_type === 'event_lobby');
 
@@ -279,7 +281,7 @@ export function JoinPage() {
                     disabled={guestName.trim().length < 2}
                   >
                     <UserCheck className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                    <span>הצטרף לשולחן</span>
+                    <span>{preview.table_id ? 'הצטרף לשולחן' : 'הצטרף לאירוע'}</span>
                   </Button>
                 </form>
               </CardContent>
