@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseEnv } from '@/lib/env';
 import type { Database } from '@/types/database';
+import migration0002Sql from '../../supabase/migrations/0002_four_roles_and_event_settings.sql?raw';
 
 const env = getSupabaseEnv();
 
@@ -14,10 +15,22 @@ export const supabase: SupabaseClient<Database> | null = env.configured
     })
   : null;
 
+export const MIGRATION_0002_SQL = migration0002Sql;
+
 export interface SupabaseConnectionResult {
-  status: 'unconfigured' | 'connected' | 'schema_missing' | 'error';
+  status: 'unconfigured' | 'connected' | 'migration_0002_needed' | 'schema_missing' | 'error';
   message: string;
   latencyMs?: number;
+}
+
+function isMissingTableError(error: { code?: string; message?: string }): boolean {
+  const msg = error.message ?? '';
+  return (
+    error.code === 'PGRST205' ||
+    error.code === '42P01' ||
+    msg.includes('schema cache') ||
+    msg.includes('does not exist')
+  );
 }
 
 export async function checkSupabaseConnection(): Promise<SupabaseConnectionResult> {
@@ -31,24 +44,17 @@ export async function checkSupabaseConnection(): Promise<SupabaseConnectionResul
   const startedAt = performance.now();
 
   try {
-    const { error } = await supabase
+    const { error: eventsError } = await supabase
       .from('events')
       .select('id', { head: true, count: 'exact' });
 
-    const latencyMs = Math.round(performance.now() - startedAt);
-
-    if (error) {
-      const missingTable =
-        error.code === 'PGRST205' ||
-        error.code === '42P01' ||
-        error.message.includes('schema cache') ||
-        error.message.includes('does not exist');
-
-      if (missingTable) {
+    if (eventsError) {
+      const latencyMs = Math.round(performance.now() - startedAt);
+      if (isMissingTableError(eventsError)) {
         return {
           status: 'schema_missing',
           message:
-            'החיבור לפרויקט Supabase הצליח, אך קובץ הסכמה טרם הורץ ב-SQL Editor.',
+            'החיבור לפרויקט Supabase הצליח, אך טבלאות הבסיס (0001 ו-0002) טרם הורצו ב-SQL Editor.',
           latencyMs,
         };
       }
@@ -60,9 +66,32 @@ export async function checkSupabaseConnection(): Promise<SupabaseConnectionResul
       };
     }
 
+    const { error: managersError } = await supabase
+      .from('event_managers')
+      .select('id', { head: true, count: 'exact' });
+
+    const latencyMs = Math.round(performance.now() - startedAt);
+
+    if (managersError && isMissingTableError(managersError)) {
+      return {
+        status: 'migration_0002_needed',
+        message:
+          'סכמת הבסיס פעילה, אך נדרשת הרצת עדכון 0002 להפעלת 4 רמות המשתמשים והגדרות האירוע.',
+        latencyMs,
+      };
+    }
+
+    if (managersError) {
+      return {
+        status: 'error',
+        message: 'לא הצלחנו לאמת את הרשאות טבלאות הניהול מול Supabase.',
+        latencyMs,
+      };
+    }
+
     return {
       status: 'connected',
-      message: 'מחובר ל-Supabase ומסד הנתונים מוכן לעבודה',
+      message: 'מחובר ל-Supabase ומסד הנתונים מוכן לכל 4 רמות המשתמשים',
       latencyMs,
     };
   } catch {

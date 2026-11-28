@@ -1,0 +1,1741 @@
+import * as React from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import * as Tabs from '@radix-ui/react-tabs';
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  CopyCheck,
+  Download,
+  GitMerge,
+  Layers,
+  Pencil,
+  Plus,
+  Printer,
+  QrCode,
+  Save,
+  Search,
+  Settings,
+  Shield,
+  Trash2,
+  Undo2,
+  UserCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { AccessShareModal } from '@/components/shared/AccessShareModal';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  CompactGoalRow,
+  EmptyState,
+  InfoPopover,
+  Input,
+  StatusBadge,
+  Textarea,
+} from '@/components/ui';
+import { useAuth, type ProfileRow } from '@/lib/authContext';
+import { buildJoinUrl, generateTableCodes } from '@/lib/codes';
+import { exportEventResultsToExcel } from '@/lib/exportExcel';
+import {
+  computeInterGroupMetrics,
+  rankGroupGoals,
+  type Stage4GroupGoalInput,
+} from '@/lib/scoring';
+import { supabase } from '@/lib/supabase';
+import type { Database, EventStatus, TableRole } from '@/types/database';
+
+type EventRow = Database['public']['Tables']['events']['Row'];
+type TableRow = Database['public']['Tables']['event_tables']['Row'];
+type ParticipantRow = Database['public']['Tables']['event_participants']['Row'];
+type ManagerRow = Database['public']['Tables']['event_managers']['Row'];
+type GroupGoalRow = Database['public']['Tables']['group_unified_goals']['Row'];
+type PersonalGoalRow = Database['public']['Tables']['personal_goals']['Row'];
+type VoteRow = Database['public']['Tables']['group_votes']['Row'];
+type InterGoalRow = Database['public']['Tables']['inter_group_unified_goals']['Row'];
+
+interface ShareModalState {
+  title: string;
+  subtitle: string;
+  code: string;
+  joinUrl: string;
+  roleLabel: string;
+}
+
+export function EventManagePage() {
+  const { eventId } = useParams<{ eventId: string }>();
+  const navigate = useNavigate();
+  const { user, profile, loading: authLoading } = useAuth();
+
+  const [activeTab, setActiveTab] = React.useState<'tables' | 'participants' | 'stage4' | 'settings'>('tables');
+  const [loading, setLoading] = React.useState(true);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [toastMsg, setToastMsg] = React.useState<string | null>(null);
+
+  const [eventRow, setEventRow] = React.useState<EventRow | null>(null);
+  const [orgName, setOrgName] = React.useState('');
+  const [tables, setTables] = React.useState<TableRow[]>([]);
+  const [participants, setParticipants] = React.useState<ParticipantRow[]>([]);
+  const [managers, setManagers] = React.useState<ManagerRow[]>([]);
+  const [profilesById, setProfilesById] = React.useState<Record<string, ProfileRow>>({});
+  const [groupGoals, setGroupGoals] = React.useState<GroupGoalRow[]>([]);
+  const [visiblePersonalGoals, setVisiblePersonalGoals] = React.useState<PersonalGoalRow[]>([]);
+  const [votes, setVotes] = React.useState<VoteRow[]>([]);
+  const [interGoals, setInterGoals] = React.useState<InterGoalRow[]>([]);
+
+  const [isEventManager, setIsEventManager] = React.useState(false);
+  const [isTableFacilitator, setIsTableFacilitator] = React.useState(false);
+
+  const [shareModal, setShareModal] = React.useState<ShareModalState | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  // Add Table & Rename
+  const [newTableName, setNewTableName] = React.useState('');
+  const [editingTableId, setEditingTableId] = React.useState<string | null>(null);
+  const [editingTableName, setEditingTableName] = React.useState('');
+
+  // Participants & Managers
+  const [manualTableId, setManualTableId] = React.useState('');
+  const [manualName, setManualName] = React.useState('');
+  const [inviteManagerEmail, setInviteManagerEmail] = React.useState('');
+
+  // Stage 4 Merge
+  const [stage4Search, setStage4Search] = React.useState('');
+  const [stage4TableFilter, setStage4TableFilter] = React.useState('all');
+  const [stage4TitleInput, setStage4TitleInput] = React.useState('');
+  const [editingInterId, setEditingInterId] = React.useState<string | null>(null);
+  const [editingInterTitle, setEditingInterTitle] = React.useState('');
+
+  // Event Settings
+  const [settingsTitle, setSettingsTitle] = React.useState('');
+  const [settingsDate, setSettingsDate] = React.useState('');
+  const [settingsStatus, setSettingsStatus] = React.useState<EventStatus>('active');
+  const [settingsPrompt, setSettingsPrompt] = React.useState('');
+  const [settingsVotesCount, setSettingsVotesCount] = React.useState('7');
+  const [settingsAdvancingLimit, setSettingsAdvancingLimit] = React.useState('10');
+  const [settingsAllowQuickJoin, setSettingsAllowQuickJoin] = React.useState(true);
+  const [settingsAllowSwitch, setSettingsAllowSwitch] = React.useState(false);
+
+  const isSuperAdmin = profile?.system_role === 'super_admin';
+  const canManageEvent = isSuperAdmin || isEventManager;
+  const canAccessStage4 = canManageEvent || isTableFacilitator;
+
+  function showToast(msg: string) {
+    setToastMsg(msg);
+    setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  }
+
+  const loadAll = React.useCallback(async () => {
+    if (!supabase || !eventId || !user) return;
+    setErrorMsg(null);
+
+    try {
+      const [
+        { data: ev, error: evErr },
+        { data: tbls },
+        { data: parts },
+        { data: mgrs },
+        { data: gGoals },
+        { data: pGoals },
+        { data: vts },
+        { data: iGoals },
+      ] = await Promise.all([
+        supabase.from('events').select('*').eq('id', eventId).maybeSingle(),
+        supabase
+          .from('event_tables')
+          .select('*')
+          .eq('event_id', eventId)
+          .order('table_number', { ascending: true }),
+        supabase
+          .from('event_participants')
+          .select('*')
+          .eq('event_id', eventId)
+          .order('joined_at', { ascending: true }),
+        supabase.from('event_managers').select('*').eq('event_id', eventId),
+        supabase.from('group_unified_goals').select('*').eq('event_id', eventId),
+        supabase
+          .from('personal_goals')
+          .select('*')
+          .eq('event_id', eventId)
+          .in('box_state', ['proposal', 'unified']),
+        supabase.from('group_votes').select('*').eq('event_id', eventId),
+        supabase.from('inter_group_unified_goals').select('*').eq('event_id', eventId),
+      ]);
+
+      if (evErr || !ev) {
+        setErrorMsg('האירוע לא נמצא או שאין לך הרשאה לנהל אותו.');
+        setLoading(false);
+        return;
+      }
+
+      const { data: orgRow } = await supabase
+        .from('organizations')
+        .select('name')
+        .eq('id', ev.organization_id)
+        .maybeSingle();
+
+      setOrgName(orgRow?.name ?? 'קהילה');
+      setEventRow(ev);
+      setSettingsTitle(ev.title);
+      setSettingsDate(ev.event_date);
+      setSettingsStatus(ev.status);
+      setSettingsPrompt(ev.stage1_prompt);
+      setSettingsVotesCount(String(ev.votes_per_participant));
+      setSettingsAdvancingLimit(String(ev.advancing_goals_per_group));
+      setSettingsAllowQuickJoin(ev.allow_quick_join);
+      setSettingsAllowSwitch(ev.allow_participant_table_switch);
+
+      const tableList = tbls ?? [];
+      setTables(tableList);
+      if (tableList.length > 0 && !manualTableId) {
+        setManualTableId(tableList[0].id);
+      }
+
+      const partList = parts ?? [];
+      setParticipants(partList);
+      const mgrList = mgrs ?? [];
+      setManagers(mgrList);
+
+      const userEmailLower = (profile?.email ?? user.email ?? '').trim().toLowerCase();
+      const userIsMgr = mgrList.some(
+        (m) =>
+          m.user_id === user.id ||
+          (m.invited_email && m.invited_email.trim().toLowerCase() === userEmailLower),
+      );
+      const userIsFac = partList.some(
+        (p) => p.user_id === user.id && p.table_role === 'facilitator',
+      );
+      setIsEventManager(userIsMgr);
+      setIsTableFacilitator(userIsFac);
+
+      if (!isSuperAdmin && !userIsMgr && userIsFac) {
+        setActiveTab('stage4');
+      }
+
+      const userIds = Array.from(
+        new Set(
+          [
+            ...partList.map((p) => p.user_id),
+            ...mgrList.map((m) => m.user_id),
+          ].filter((id): id is string => Boolean(id)),
+        ),
+      );
+
+      if (userIds.length > 0) {
+        const { data: profs } = await supabase
+          .from('profiles')
+          .select('*')
+          .in('id', userIds);
+        const map: Record<string, ProfileRow> = {};
+        for (const pr of profs ?? []) {
+          map[pr.id] = pr;
+        }
+        setProfilesById(map);
+      } else {
+        setProfilesById({});
+      }
+
+      setGroupGoals(gGoals ?? []);
+      setVisiblePersonalGoals(pGoals ?? []);
+      setVotes(vts ?? []);
+      setInterGoals(iGoals ?? []);
+    } finally {
+      setLoading(false);
+    }
+  }, [eventId, isSuperAdmin, manualTableId, profile?.email, user]);
+
+  React.useEffect(() => {
+    if (!authLoading && user) {
+      void loadAll();
+    }
+  }, [authLoading, loadAll, user]);
+
+  React.useEffect(() => {
+    if (!supabase || !eventId || !user) return;
+    const channel = supabase
+      .channel(`manage-event-${eventId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'event_tables', filter: `event_id=eq.${eventId}` },
+        () => void loadAll(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'event_participants', filter: `event_id=eq.${eventId}` },
+        () => void loadAll(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'event_managers', filter: `event_id=eq.${eventId}` },
+        () => void loadAll(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'group_unified_goals', filter: `event_id=eq.${eventId}` },
+        () => void loadAll(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'inter_group_unified_goals', filter: `event_id=eq.${eventId}` },
+        () => void loadAll(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'group_votes', filter: `event_id=eq.${eventId}` },
+        () => void loadAll(),
+      )
+      .subscribe();
+
+    return () => {
+      void supabase?.removeChannel(channel);
+    };
+  }, [eventId, loadAll, user]);
+
+  function getParticipantDisplayName(part: ParticipantRow): string {
+    if (part.manual_display_name) return part.manual_display_name;
+    if (part.user_id && profilesById[part.user_id]) {
+      return profilesById[part.user_id].display_name_he;
+    }
+    return 'משתתף';
+  }
+
+  // Table CRUD
+  async function handleAddTable(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase || !eventRow) return;
+    setBusy(true);
+    try {
+      const nextNum =
+        tables.length > 0 ? Math.max(...tables.map((t) => t.table_number)) + 1 : 1;
+      const codes = generateTableCodes(nextNum);
+      const { error } = await supabase.from('event_tables').insert({
+        event_id: eventRow.id,
+        table_number: nextNum,
+        name: newTableName.trim() || `שולחן ${nextNum}`,
+        participant_join_code: codes.participantJoinCode,
+        facilitator_join_code: codes.facilitatorJoinCode,
+      });
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      setNewTableName('');
+      showToast(`נוסף שולחן ${nextNum}`);
+      await loadAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveTableRename(tableId: string) {
+    if (!supabase || !editingTableName.trim()) return;
+    await supabase
+      .from('event_tables')
+      .update({ name: editingTableName.trim() })
+      .eq('id', tableId);
+    setEditingTableId(null);
+    await loadAll();
+  }
+
+  async function handleDeleteTable(table: TableRow) {
+    if (!supabase) return;
+    const hasMembers = participants.some((p) => p.table_id === table.id);
+    if (hasMembers) {
+      setErrorMsg('לא ניתן למחוק שולחן שיש בו משתתפים משובצים. העבר אותם לשולחן אחר תחילה.');
+      return;
+    }
+    await supabase.from('event_tables').delete().eq('id', table.id);
+    showToast(`${table.name} נמחק`);
+    await loadAll();
+  }
+
+  // Participant & Role management
+  async function handleAssignParticipantTable(participantId: string, nextTableId: string) {
+    if (!supabase) return;
+    await supabase
+      .from('event_participants')
+      .update({
+        table_id: nextTableId || null,
+        table_role: nextTableId ? undefined : 'participant',
+      })
+      .eq('id', participantId);
+    showToast('שיוך המשתתף לשולחן עודכן');
+    await loadAll();
+  }
+
+  async function handleToggleParticipantRole(part: ParticipantRow) {
+    if (!supabase || !part.table_id) return;
+    const nextRole: TableRole = part.table_role === 'facilitator' ? 'participant' : 'facilitator';
+    await supabase
+      .from('event_participants')
+      .update({ table_role: nextRole })
+      .eq('id', part.id);
+    showToast(
+      `${getParticipantDisplayName(part)} הוגדר כ-${nextRole === 'facilitator' ? 'מנחה שולחן' : 'משתתף'}`,
+    );
+    await loadAll();
+  }
+
+  async function handleAddManualParticipant(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase || !eventRow || !manualTableId || !manualName.trim()) return;
+    setBusy(true);
+    try {
+      const tableMembers = participants.filter((p) => p.table_id === manualTableId);
+      const nextTurn =
+        tableMembers.length > 0 ? Math.max(...tableMembers.map((p) => p.turn_order)) + 1 : 1;
+      const { error } = await supabase.from('event_participants').insert({
+        event_id: eventRow.id,
+        table_id: manualTableId,
+        manual_display_name: manualName.trim(),
+        table_role: 'participant',
+        turn_order: nextTurn,
+      });
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      setManualName('');
+      showToast('המשתתף הידני נוסף לשולחן');
+      await loadAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleInviteEventManager(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase || !eventRow || !user || !inviteManagerEmail.trim()) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const cleanEmail = inviteManagerEmail.trim().toLowerCase();
+      const { data: matchedProfile } = await supabase
+        .from('profiles')
+        .select('id')
+        .ilike('email', cleanEmail)
+        .maybeSingle();
+
+      const { error } = await supabase.from('event_managers').insert({
+        event_id: eventRow.id,
+        user_id: matchedProfile?.id ?? null,
+        invited_email: cleanEmail,
+        added_by: user.id,
+      });
+
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      setInviteManagerEmail('');
+      showToast(`נוספה הרשאת מנהל אירוע עבור ${cleanEmail}`);
+      await loadAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRemoveEventManager(managerId: string) {
+    if (!supabase) return;
+    await supabase.from('event_managers').delete().eq('id', managerId);
+    showToast('הרשאת מנהל האירוע הוסרה');
+    await loadAll();
+  }
+
+  // Stage 4 Actions
+  async function handleSetGroupGoalStage4State(
+    goalId: string,
+    state: 'unassigned' | 'proposal' | 'unified',
+    interGroupId: string | null,
+  ) {
+    if (!supabase) return;
+    const targetGoal = groupGoals.find((g) => g.id === goalId);
+    const oldInterId = targetGoal?.inter_group_unified_goal_id ?? null;
+
+    await supabase
+      .from('group_unified_goals')
+      .update({
+        stage4_box_state: state,
+        inter_group_unified_goal_id: interGroupId,
+      })
+      .eq('id', goalId);
+
+    if (state === 'proposal' && targetGoal && !stage4TitleInput.trim()) {
+      setStage4TitleInput(targetGoal.title);
+    }
+
+    // אם היעד הוסר מתיבת יעד אחוד סופית ולא נותרו בה יעדים – ננקה תיבה ריקה
+    if (oldInterId && oldInterId !== interGroupId) {
+      const remaining = groupGoals.filter(
+        (g) => g.id !== goalId && g.inter_group_unified_goal_id === oldInterId,
+      );
+      if (remaining.length === 0) {
+        await supabase.from('inter_group_unified_goals').delete().eq('id', oldInterId);
+      }
+    }
+
+    await loadAll();
+  }
+
+  async function handleSaveStage4UnifiedGoal(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase || !eventRow) return;
+    const proposalGoals = groupGoals.filter(
+      (g) => g.advances_to_stage4 && g.stage4_box_state === 'proposal',
+    );
+    if (proposalGoals.length === 0) {
+      setErrorMsg('בחר לפחות יעד קבוצתי אחד לתיבת ההצעה לאיחוד.');
+      return;
+    }
+    const finalTitle = stage4TitleInput.trim() || proposalGoals[0].title;
+    setBusy(true);
+    try {
+      const nextSort =
+        interGoals.length > 0
+          ? Math.max(...interGoals.map((ig) => ig.manual_sort_order ?? 0)) + 1
+          : 1;
+
+      const { data: createdInter, error } = await supabase
+        .from('inter_group_unified_goals')
+        .insert({
+          event_id: eventRow.id,
+          title: finalTitle,
+          manual_sort_order: nextSort,
+        })
+        .select('*')
+        .single();
+
+      if (error || !createdInter) {
+        setErrorMsg(error?.message ?? 'שגיאה בשמירת יעד אחוד.');
+        return;
+      }
+
+      const ids = proposalGoals.map((g) => g.id);
+      await supabase
+        .from('group_unified_goals')
+        .update({
+          stage4_box_state: 'unified',
+          inter_group_unified_goal_id: createdInter.id,
+        })
+        .in('id', ids);
+
+      setStage4TitleInput('');
+      showToast('נשמר יעד אחוד בין-קבוצתי חדש בתוצר הסופי');
+      await loadAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveInterTitle(interId: string) {
+    if (!supabase || !editingInterTitle.trim()) return;
+    await supabase
+      .from('inter_group_unified_goals')
+      .update({ title: editingInterTitle.trim() })
+      .eq('id', interId);
+    setEditingInterId(null);
+    await loadAll();
+  }
+
+  async function handleMoveInterOrder(
+    computedList: ReturnType<typeof computeInterGroupMetrics>,
+    index: number,
+    direction: -1 | 1,
+  ) {
+    if (!supabase) return;
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= computedList.length) return;
+    const reordered = computedList.slice();
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIdx, 0, moved);
+
+    await Promise.all(
+      reordered.map((item, idx) =>
+        supabase!
+          .from('inter_group_unified_goals')
+          .update({ manual_sort_order: idx + 1 })
+          .eq('id', item.id),
+      ),
+    );
+    await loadAll();
+  }
+
+  // Event Settings Save
+  async function handleSaveSettings(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase || !eventRow) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const votesCount = Math.min(15, Math.max(1, Number.parseInt(settingsVotesCount, 10) || 7));
+      const advancingCount = Math.min(30, Math.max(1, Number.parseInt(settingsAdvancingLimit, 10) || 10));
+
+      const { error } = await supabase
+        .from('events')
+        .update({
+          title: settingsTitle.trim() || eventRow.title,
+          event_date: settingsDate || eventRow.event_date,
+          status: settingsStatus,
+          stage1_prompt: settingsPrompt.trim() || eventRow.stage1_prompt,
+          votes_per_participant: votesCount,
+          advancing_goals_per_group: advancingCount,
+          allow_quick_join: settingsAllowQuickJoin,
+          allow_participant_table_switch: settingsAllowSwitch,
+        })
+        .eq('id', eventRow.id);
+
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      showToast('הגדרות האירוע נשמרו בהצלחה');
+      await loadAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading || authLoading) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-center text-sm text-[#475569]">
+          טוען את מרכז ניהול האירוע...
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!eventRow || (!canManageEvent && !canAccessStage4)) {
+    return (
+      <EmptyState
+        icon={<Shield className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
+        title="אין גישה לניהול אירוע זה"
+        description="מסך זה פתוח למנהל המערכת, למנהלי האירוע ולמנחי השולחנות."
+      />
+    );
+  }
+
+  // Build Stage 4 metrics & Excel export data
+  const participantMap = new Map(participants.map((p) => [p.id, p]));
+  const tableMap = new Map(tables.map((t) => [t.id, t]));
+
+  const tableVotersTotalMap = new Map<string, number>();
+  for (const t of tables) {
+    const uniqueVoters = new Set(
+      votes.filter((v) => v.table_id === t.id).map((v) => v.voter_participant_id),
+    );
+    tableVotersTotalMap.set(t.id, uniqueVoters.size);
+  }
+
+  const stage4GoalInputs: Stage4GroupGoalInput[] = groupGoals
+    .filter((g) => g.advances_to_stage4)
+    .map((gg) => {
+      const tbl = tableMap.get(gg.table_id);
+      const goalVotes = votes.filter((v) => v.group_unified_goal_id === gg.id);
+      const pointsEarned = goalVotes.reduce((sum, v) => sum + v.points, 0);
+      const authors = Array.from(
+        new Set(
+          visiblePersonalGoals
+            .filter((pg) => pg.group_unified_goal_id === gg.id)
+            .map((pg) => {
+              const p = participantMap.get(pg.author_participant_id);
+              return p ? getParticipantDisplayName(p) : 'משתתף';
+            }),
+        ),
+      );
+      const tableGoalsCount = groupGoals.filter((x) => x.table_id === gg.table_id).length;
+
+      return {
+        id: gg.id,
+        tableId: gg.table_id,
+        tableNumber: tbl?.table_number ?? 0,
+        tableName: tbl?.name ?? 'שולחן',
+        title: gg.title,
+        interGroupUnifiedGoalId: gg.inter_group_unified_goal_id,
+        pointsEarned,
+        votersCount: goalVotes.length,
+        tableVotersTotal: tableVotersTotalMap.get(gg.table_id) ?? 0,
+        tableMaxPointsPerGoal: Math.min(eventRow.votes_per_participant, Math.max(1, tableGoalsCount)),
+        authors,
+      };
+    });
+
+  const computedInterGoals = computeInterGroupMetrics(
+    interGoals.map((ig) => ({
+      id: ig.id,
+      title: ig.title,
+      manualSortOrder: ig.manual_sort_order,
+      notes: ig.notes,
+    })),
+    stage4GoalInputs,
+    tables.length,
+  );
+
+  const stage4ProposalGoals = groupGoals.filter(
+    (g) => g.advances_to_stage4 && g.stage4_box_state === 'proposal',
+  );
+  const stage4UnassignedGoals = groupGoals.filter((g) => {
+    if (!g.advances_to_stage4 || g.stage4_box_state !== 'unassigned') return false;
+    if (stage4TableFilter !== 'all' && g.table_id !== stage4TableFilter) return false;
+    if (stage4Search.trim()) {
+      return g.title.toLowerCase().includes(stage4Search.trim().toLowerCase());
+    }
+    return true;
+  });
+
+  function handleExportExcel() {
+    if (!eventRow) return;
+    const tableResults = tables.map((tbl) => {
+      const tblGoals = groupGoals.filter((g) => g.table_id === tbl.id);
+      const maxPts = Math.min(eventRow.votes_per_participant, Math.max(1, tblGoals.length));
+      const ranked = rankGroupGoals(
+        tblGoals.map((gg) => ({
+          id: gg.id,
+          tableId: gg.table_id,
+          title: gg.title,
+          advancesToStage4: gg.advances_to_stage4,
+          authors: visiblePersonalGoals
+            .filter((pg) => pg.group_unified_goal_id === gg.id)
+            .map((pg) => {
+              const p = participantMap.get(pg.author_participant_id);
+              return {
+                participantId: pg.author_participant_id,
+                name: p ? getParticipantDisplayName(p) : 'משתתף',
+                originalContent: pg.content,
+              };
+            }),
+          votes: votes
+            .filter((v) => v.group_unified_goal_id === gg.id)
+            .map((v) => {
+              const p = participantMap.get(v.voter_participant_id);
+              return {
+                voterParticipantId: v.voter_participant_id,
+                voterName: p ? getParticipantDisplayName(p) : 'משתתף',
+                points: v.points,
+              };
+            }),
+        })),
+        { maxPointsPerVote: maxPts, advancingLimit: eventRow.advancing_goals_per_group },
+      );
+      return {
+        tableNumber: tbl.table_number,
+        tableName: tbl.name,
+        rankedGoals: ranked.goals,
+        maxPointsPerVote: ranked.maxPointsPerVote,
+      };
+    });
+
+    const goalTitleMap = new Map(groupGoals.map((g) => [g.id, g.title]));
+
+    exportEventResultsToExcel({
+      eventTitle: eventRow.title,
+      organizationName: orgName,
+      eventDate: eventRow.event_date,
+      interGroupGoals: computedInterGoals,
+      tableResults,
+      voteTransparency: votes.map((v) => {
+        const tbl = tableMap.get(v.table_id);
+        const voter = participantMap.get(v.voter_participant_id);
+        return {
+          tableName: tbl?.name ?? 'שולחן',
+          goalTitle: goalTitleMap.get(v.group_unified_goal_id) ?? 'יעד',
+          voterName: voter ? getParticipantDisplayName(voter) : 'משתתף',
+          rankPosition: v.rank_position,
+          points: v.points,
+        };
+      }),
+      visiblePersonalGoals: visiblePersonalGoals.map((pg) => {
+        const tbl = tableMap.get(pg.table_id);
+        const author = participantMap.get(pg.author_participant_id);
+        return {
+          tableName: tbl?.name ?? 'שולחן',
+          unifiedGoalTitle: pg.group_unified_goal_id
+            ? (goalTitleMap.get(pg.group_unified_goal_id) ?? '')
+            : '',
+          authorName: author ? getParticipantDisplayName(author) : 'משתתף',
+          content: pg.content,
+          boxState: pg.box_state,
+        };
+      }),
+    });
+    showToast('קובץ האקסל המלא ירד למחשב שלך');
+  }
+
+  const lobbyParticipants = participants.filter((p) => !p.table_id);
+  const seatedParticipants = participants.filter((p) => Boolean(p.table_id));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" onClick={() => navigate('/')}>
+            <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>חזרה</span>
+          </Button>
+          <div>
+            <div className="text-xs text-[#475569]">{orgName} • {eventRow.event_date}</div>
+            <h1 className="text-lg font-semibold text-[#0F172A]">{eventRow.title}</h1>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageEvent ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/events/${eventRow.id}/print-qr`)}
+            >
+              <Printer className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>הדפסת דפי QR</span>
+            </Button>
+          ) : null}
+          <Button variant="primary" size="sm" onClick={handleExportExcel}>
+            <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>ייצוא לאקסל</span>
+          </Button>
+        </div>
+      </div>
+
+      {toastMsg ? (
+        <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-sm font-medium text-[#15803D]">
+          {toastMsg}
+        </div>
+      ) : null}
+
+      {errorMsg ? (
+        <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-sm text-[#B91C1C]">
+          {errorMsg}
+        </div>
+      ) : null}
+
+      <Tabs.Root
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as typeof activeTab)}
+        dir="rtl"
+      >
+        <Tabs.List className="flex flex-wrap gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-1.5">
+          {canManageEvent ? (
+            <>
+              <Tabs.Trigger
+                value="tables"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+              >
+                <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>שולחנות וקודי גישה ({tables.length})</span>
+              </Tabs.Trigger>
+              <Tabs.Trigger
+                value="participants"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+              >
+                <Users className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>משתתפים והרשאות ({participants.length})</span>
+              </Tabs.Trigger>
+            </>
+          ) : null}
+
+          <Tabs.Trigger
+            value="stage4"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+          >
+            <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>שלב 4 – איחוד בין הקבוצות ({computedInterGoals.length})</span>
+          </Tabs.Trigger>
+
+          {canManageEvent ? (
+            <Tabs.Trigger
+              value="settings"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+            >
+              <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>הגדרות אירוע</span>
+            </Tabs.Trigger>
+          ) : null}
+        </Tabs.List>
+
+        {/* לשונית 1: שולחנות וקודי גישה */}
+        <Tabs.Content value="tables" className="mt-4 space-y-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {/* לובי האירוע */}
+            <Card>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div>
+                  <div className="text-sm font-semibold text-[#0F172A]">
+                    קישור וקוד לובי האירוע (למשתתפים ללא שולחן קבוע)
+                  </div>
+                  <div className="text-xs text-[#475569]">
+                    קוד:{' '}
+                    <span dir="ltr" className="font-mono font-semibold text-[#0F172A]">
+                      {eventRow.participant_lobby_code}
+                    </span>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setShareModal({
+                      title: 'לובי האירוע – הצטרפות משתתפים',
+                      subtitle: eventRow.title,
+                      code: eventRow.participant_lobby_code,
+                      joinUrl: buildJoinUrl({ token: eventRow.participant_lobby_token }),
+                      roleLabel: 'משתתף באירוע',
+                    })
+                  }
+                >
+                  <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>קוד ו-QR</span>
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* הוספת שולחן חדש */}
+            <Card>
+              <CardContent className="p-4">
+                <form onSubmit={handleAddTable} className="flex items-center gap-2">
+                  <div className="flex-1">
+                    <Input
+                      value={newTableName}
+                      onChange={(e) => setNewTableName(e.target.value)}
+                      placeholder={`שם לשולחן חדש (ברירת מחדל: שולחן ${tables.length + 1})`}
+                    />
+                  </div>
+                  <Button type="submit" loading={busy}>
+                    <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>פתח שולחן</span>
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {tables.map((table) => {
+              const tableMembers = participants.filter((p) => p.table_id === table.id);
+              const facilitators = tableMembers.filter((p) => p.table_role === 'facilitator');
+              const tableGoalsCount = groupGoals.filter((g) => g.table_id === table.id).length;
+              const votersCount = new Set(
+                votes.filter((v) => v.table_id === table.id).map((v) => v.voter_participant_id),
+              ).size;
+
+              return (
+                <Card key={table.id}>
+                  <CardContent className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      {editingTableId === table.id ? (
+                        <div className="flex flex-1 items-center gap-2">
+                          <Input
+                            value={editingTableName}
+                            onChange={(e) => setEditingTableName(e.target.value)}
+                          />
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              void handleSaveTableRename(table.id);
+                            }}
+                          >
+                            שמור
+                          </Button>
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base font-semibold text-[#0F172A]">{table.name}</h3>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingTableId(table.id);
+                                setEditingTableName(table.name);
+                              }}
+                              className="text-[#475569] hover:text-[#1D4ED8]"
+                              aria-label="עריכת שם שולחן"
+                            >
+                              <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+                          </div>
+                          <div className="text-xs text-[#475569]">
+                            {tableMembers.length} משתתפים • {tableGoalsCount} יעדים אחודים •{' '}
+                            {votersCount} הצביעו
+                          </div>
+                        </div>
+                      )}
+
+                      <StatusBadge tone="primary">שלב {table.current_stage}</StatusBadge>
+                    </div>
+
+                    <div className="text-xs text-[#475569]">
+                      מנחי שולחן:{' '}
+                      <span className="font-medium text-[#0F172A]">
+                        {facilitators.length > 0
+                          ? facilitators.map(getParticipantDisplayName).join(', ')
+                          : 'טרם שויך מנחה'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-3">
+                      <Button
+                        size="sm"
+                        onClick={() => navigate(`/tables/${table.id}`)}
+                      >
+                        פתח שולחן
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setShareModal({
+                            title: `${table.name} – הצטרפות משתתפים`,
+                            subtitle: eventRow.title,
+                            code: table.participant_join_code,
+                            joinUrl: buildJoinUrl({ token: table.participant_join_token }),
+                            roleLabel: 'משתתף בשולחן',
+                          })
+                        }
+                      >
+                        <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        <span>QR משתתפים</span>
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setShareModal({
+                            title: `${table.name} – כניסת מנחה שולחן`,
+                            subtitle: eventRow.title,
+                            code: table.facilitator_join_code,
+                            joinUrl: buildJoinUrl({ token: table.facilitator_join_token }),
+                            roleLabel: 'מנחה שולחן',
+                          })
+                        }
+                      >
+                        <UserCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        <span>QR מנחה</span>
+                      </Button>
+
+                      {tableMembers.length === 0 ? (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="מחיקת שולחן ריק"
+                          onClick={() => {
+                            void handleDeleteTable(table);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 text-[#B91C1C]" strokeWidth={1.75} aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </Tabs.Content>
+
+        {/* לשונית 2: משתתפים, לובי, מנחי שולחנות ומנהלי אירוע */}
+        <Tabs.Content value="participants" className="mt-4 space-y-5">
+          {/* ממתינים בלובי לשיבוץ */}
+          <Card>
+            <CardHeader>
+              <CardTitle>ממתינים לשיבוץ לשולחן ({lobbyParticipants.length})</CardTitle>
+              <CardDescription>
+                משתתפים שהתחברו דרך קוד/קישור האירוע וטרם שובצו לשולחן ספציפי.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {lobbyParticipants.length === 0 ? (
+                <p className="text-sm text-[#475569]">אין כרגע משתתפים הממתינים לשיבוץ.</p>
+              ) : (
+                lobbyParticipants.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] px-3.5 py-2.5"
+                  >
+                    <div className="text-sm font-medium text-[#0F172A]">
+                      {getParticipantDisplayName(p)}
+                    </div>
+                    <select
+                      defaultValue=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          void handleAssignParticipantTable(p.id, e.target.value);
+                        }
+                      }}
+                      className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 text-sm text-[#0F172A]"
+                    >
+                      <option value="">שבץ לשולחן...</option>
+                      {tables.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          {/* הוספת משתתף ללא טלפון */}
+          <Card>
+            <CardHeader>
+              <CardTitle>הוספת משתתף ללא טלפון לשולחן</CardTitle>
+              <CardDescription>
+                מאפשר למנחה השולחן להזין יעדים והצבעה בשקיפות עבור משתתף ללא גישה דיגיטלית.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleAddManualParticipant} className="flex flex-col gap-2 sm:flex-row">
+                <select
+                  value={manualTableId}
+                  onChange={(e) => setManualTableId(e.target.value)}
+                  className="h-10 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-sm text-[#0F172A]"
+                >
+                  {tables.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex-1">
+                  <Input
+                    value={manualName}
+                    onChange={(e) => setManualName(e.target.value)}
+                    placeholder="שם מלא של המשתתף"
+                  />
+                </div>
+                <Button type="submit" loading={busy} disabled={!manualName.trim() || !manualTableId}>
+                  <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>הוסף לשולחן</span>
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          {/* כלל חברי השולחנות ושיוך תפקידים */}
+          <Card>
+            <CardHeader>
+              <CardTitle>משתתפים ומנחי שולחנות ({seatedParticipants.length})</CardTitle>
+              <CardDescription>
+                ניתן להעביר משתתף בין שולחנות או למנות מנחה שולחן בלחיצה.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {seatedParticipants.length === 0 ? (
+                <p className="text-sm text-[#475569]">עדיין לא הצטרפו משתתפים לשולחנות.</p>
+              ) : (
+                seatedParticipants.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] px-3.5 py-2.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-[#0F172A]">
+                        {getParticipantDisplayName(p)}
+                      </span>
+                      <StatusBadge tone={p.table_role === 'facilitator' ? 'primary' : 'neutral'}>
+                        {p.table_role === 'facilitator' ? 'מנחה שולחן' : 'משתתף'}
+                      </StatusBadge>
+                      {p.user_id === null ? <StatusBadge tone="warning">ללא טלפון</StatusBadge> : null}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={p.table_id ?? ''}
+                        onChange={(e) => {
+                          void handleAssignParticipantTable(p.id, e.target.value);
+                        }}
+                        className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 text-sm text-[#0F172A]"
+                      >
+                        {tables.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      {p.user_id !== null ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            void handleToggleParticipantRole(p);
+                          }}
+                        >
+                          {p.table_role === 'facilitator' ? 'שנה למשתתף' : 'מנה למנחה שולחן'}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          {/* מנהלי האירוע (רמה 2) */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle>מנהלי האירוע ({managers.length})</CardTitle>
+                  <CardDescription>
+                    מנהל אירוע יכול לפתוח שולחנות, לשבץ משתתפים ולאחד יעדים בשלב 4.
+                  </CardDescription>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setShareModal({
+                      title: 'הזמנת מנהל אירוע',
+                      subtitle: eventRow.title,
+                      code: eventRow.manager_join_code,
+                      joinUrl: buildJoinUrl({ token: eventRow.manager_join_token }),
+                      roleLabel: 'מנהל אירוע',
+                    })
+                  }
+                >
+                  <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>קוד ו-QR למנהל אירוע</span>
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {isSuperAdmin ? (
+                <form onSubmit={handleInviteEventManager} className="flex flex-col gap-2 sm:flex-row">
+                  <div className="flex-1">
+                    <Input
+                      type="email"
+                      dir="ltr"
+                      value={inviteManagerEmail}
+                      onChange={(e) => setInviteManagerEmail(e.target.value)}
+                      placeholder="הוסף מנהל אירוע לפי כתובת אימייל..."
+                    />
+                  </div>
+                  <Button type="submit" loading={busy} disabled={!inviteManagerEmail.trim()}>
+                    <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>הוסף מנהל אירוע</span>
+                  </Button>
+                </form>
+              ) : null}
+
+              <div className="space-y-2">
+                {managers.length === 0 ? (
+                  <p className="text-sm text-[#475569]">טרם הוגדרו מנהלי אירוע נוספים.</p>
+                ) : (
+                  managers.map((m) => {
+                    const prof = m.user_id ? profilesById[m.user_id] : undefined;
+                    return (
+                      <div
+                        key={m.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] px-3.5 py-2.5"
+                      >
+                        <div>
+                          <div className="text-sm font-medium text-[#0F172A]">
+                            {prof?.display_name_he ?? m.invited_email ?? 'מנהל אירוע'}
+                          </div>
+                          <div className="text-xs text-[#475569]" dir="ltr">
+                            {prof?.email ?? m.invited_email}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge tone={m.user_id ? 'success' : 'neutral'}>
+                            {m.user_id ? 'פעיל' : 'ממתין לכניסה ראשונה'}
+                          </StatusBadge>
+                          {isSuperAdmin ? (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              aria-label="הסר מנהל אירוע"
+                              onClick={() => {
+                                void handleRemoveEventManager(m.id);
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4 text-[#B91C1C]" strokeWidth={1.75} aria-hidden="true" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </Tabs.Content>
+
+        {/* לשונית 3: שלב 4 – איחוד יעדים בין הקבוצות (התוצר הסופי) */}
+        <Tabs.Content value="stage4" className="mt-4 space-y-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* עמודה ימנית: הצעה לאיחוד בין-קבוצתי + מאגר עולים מהקבוצות */}
+            <div className="space-y-4 lg:col-span-6">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle>הצעה לאיחוד בין-קבוצתי ({stage4ProposalGoals.length})</CardTitle>
+                    <InfoPopover label="איך מאחדים" title="שלב 4 – איחוד בין הקבוצות">
+                      <p>
+                        צרף מהמאגר למטה יעדים דומים שעלו משולחנות שונים, בחר את אחד הניסוחים
+                        ככותרת או נסח כותרת משותפת, ושמור לתיבת יעד אחוד סופית.
+                      </p>
+                    </InfoPopover>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {stage4ProposalGoals.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-[#E2E8F0] p-4 text-center text-sm text-[#475569]">
+                      בחר יעדים מהמאגר למטה כדי לפתוח איחוד בין-קבוצתי.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {stage4ProposalGoals.map((g) => {
+                        const tbl = tableMap.get(g.table_id);
+                        return (
+                          <div
+                            key={g.id}
+                            className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/40 p-3 space-y-2"
+                          >
+                            <div className="flex items-center justify-between text-xs text-[#1D4ED8] font-medium">
+                              <span>{tbl?.name ?? 'שולחן'}</span>
+                            </div>
+                            <p className="text-[15px] font-medium text-[#0F172A]">{g.title}</p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setStage4TitleInput(g.title)}
+                              >
+                                <CopyCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                <span>קבע ככותרת</span>
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  void handleSetGroupGoalStage4State(g.id, 'unassigned', null);
+                                }}
+                              >
+                                <Undo2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                <span>החזר למאגר</span>
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSaveStage4UnifiedGoal} className="space-y-2.5 border-t border-[#E2E8F0] pt-3">
+                    <label className="block text-sm font-medium text-[#0F172A]">
+                      כותרת היעד האחוד הסופי
+                    </label>
+                    <Textarea
+                      rows={2}
+                      value={stage4TitleInput}
+                      onChange={(e) => setStage4TitleInput(e.target.value)}
+                      placeholder="הקלד כותרת מוסכמת או בחר מהיעדים למעלה..."
+                    />
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      loading={busy}
+                      disabled={stage4ProposalGoals.length === 0}
+                    >
+                      <Save className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                      <span>שמור יעד אחוד בתוצר הסופי</span>
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              {/* מאגר היעדים שעלו מהשולחנות */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>מאגר היעדים שעלו מהשולחנות ({stage4UnassignedGoals.length})</CardTitle>
+                  <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+                    <div className="relative flex-1">
+                      <Input
+                        value={stage4Search}
+                        onChange={(e) => setStage4Search(e.target.value)}
+                        placeholder="חיפוש יעד לפי מילה..."
+                        aria-label="חיפוש במאגר היעדים"
+                      />
+                    </div>
+                    <select
+                      value={stage4TableFilter}
+                      onChange={(e) => setStage4TableFilter(e.target.value)}
+                      className="h-10 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-sm text-[#0F172A]"
+                    >
+                      <option value="all">כל השולחנות</option>
+                      {tables.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2 max-h-[420px] overflow-y-auto">
+                  {stage4UnassignedGoals.length === 0 ? (
+                    <p className="text-sm text-[#475569]">
+                      אין יעדים ממתינים במאגר (או סיימתם לאחד את כולם).
+                    </p>
+                  ) : (
+                    stage4UnassignedGoals.map((g) => {
+                      const info = stage4GoalInputs.find((x) => x.id === g.id);
+                      return (
+                        <div
+                          key={g.id}
+                          className="rounded-xl border border-[#E2E8F0] p-3 space-y-2"
+                        >
+                          <div className="flex items-center justify-between text-xs text-[#475569]">
+                            <span className="font-medium text-[#1D4ED8]">{info?.tableName}</span>
+                            <span>
+                              {info?.pointsEarned ?? 0} נק׳ • {info?.votersCount ?? 0} מצביעים
+                            </span>
+                          </div>
+                          <p className="text-[15px] font-medium text-[#0F172A]">{g.title}</p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                void handleSetGroupGoalStage4State(g.id, 'proposal', null);
+                              }}
+                            >
+                              <GitMerge className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                              <span>צרף להצעת איחוד</span>
+                            </Button>
+                            {computedInterGoals.length > 0 ? (
+                              <select
+                                defaultValue=""
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    void handleSetGroupGoalStage4State(
+                                      g.id,
+                                      'unified',
+                                      e.target.value,
+                                    );
+                                  }
+                                }}
+                                className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2 text-xs text-[#0F172A]"
+                              >
+                                <option value="">העבר ליעד אחוד קיים...</option>
+                                {computedInterGoals.map((ig) => (
+                                  <option key={ig.id} value={ig.id}>
+                                    {ig.title.slice(0, 42)}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* עמודה שמאלית: התוצר הסופי – היעדים האחודים של האירוע */}
+            <div className="space-y-3 lg:col-span-6">
+              <Card>
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <CardTitle>
+                        התוצר הסופי – יעדים אחודים ({computedInterGoals.length})
+                      </CardTitle>
+                      <CardDescription>
+                        מוצגים לפי מספר השולחנות התומכים ואחוז התמיכה המנורמל (לנטרול פערי גודל).
+                      </CardDescription>
+                    </div>
+                    <InfoPopover label="מה זה תמיכה מנורמלת?" title="נרמול בין שולחנות">
+                      <p>
+                        כדי ששולחן של 10 אנשים לא יטה את התוצאה מול שולחן של 6 אנשים, אחוז התמיכה
+                        מחלק את סך הנקודות שהיעד קיבל בסך הנקודות האפשרי באותם שולחנות.
+                      </p>
+                    </InfoPopover>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2.5">
+                  {computedInterGoals.length === 0 ? (
+                    <EmptyState
+                      icon={<Search className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
+                      title="טרם נשמרו יעדים אחודים סופיים"
+                      description="בחר יעדים מהמאגר ושמור את היעד האחוד הראשון מימין."
+                    />
+                  ) : (
+                    computedInterGoals.map((ig, index) => (
+                      <CompactGoalRow
+                        key={ig.id}
+                        title={`${index + 1}. ${ig.title}`}
+                        primaryMetric={`${ig.supportingTablesCount} מתוך ${ig.totalEventTablesCount} שולחנות • ${ig.normalizedSupportPct}% תמיכה`}
+                      >
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-xs text-[#475569]">
+                              סך נקודות גולמי: {ig.rawPointsSum} • מצביעים: {ig.rawVotersSum} •
+                              מציעים: {ig.allAuthors.join(', ') || 'ללא'}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                aria-label="הזז למעלה"
+                                disabled={index === 0}
+                                onClick={() => {
+                                  void handleMoveInterOrder(computedInterGoals, index, -1);
+                                }}
+                              >
+                                <ArrowUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                aria-label="הזז למטה"
+                                disabled={index === computedInterGoals.length - 1}
+                                onClick={() => {
+                                  void handleMoveInterOrder(computedInterGoals, index, 1);
+                                }}
+                              >
+                                <ArrowDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                              </Button>
+                            </div>
+                          </div>
+
+                          {editingInterId === ig.id ? (
+                            <div className="flex gap-2">
+                              <Input
+                                value={editingInterTitle}
+                                onChange={(e) => setEditingInterTitle(e.target.value)}
+                              />
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  void handleSaveInterTitle(ig.id);
+                                }}
+                              >
+                                שמור
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setEditingInterId(null)}
+                              >
+                                ביטול
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setEditingInterId(ig.id);
+                                setEditingInterTitle(ig.title);
+                              }}
+                            >
+                              <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                              <span>ערוך כותרת</span>
+                            </Button>
+                          )}
+
+                          <div className="space-y-2">
+                            <div className="text-xs font-medium text-[#0F172A]">
+                              יעדי השולחנות שמרכיבים יעד זה:
+                            </div>
+                            {ig.constituents.map((c) => (
+                              <div
+                                key={c.id}
+                                className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-2.5 space-y-2"
+                              >
+                                <div className="flex items-center justify-between text-xs text-[#475569]">
+                                  <span className="font-medium text-[#1D4ED8]">{c.tableName}</span>
+                                  <span>
+                                    {c.pointsEarned} נק׳ • {c.votersCount} מצביעים
+                                  </span>
+                                </div>
+                                <div className="text-sm text-[#0F172A]">{c.title}</div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      void handleSetGroupGoalStage4State(c.id, 'unassigned', null);
+                                    }}
+                                  >
+                                    <Undo2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                    <span>הורד למאגר השולחנות</span>
+                                  </Button>
+                                  {computedInterGoals.length > 1 ? (
+                                    <select
+                                      defaultValue=""
+                                      onChange={(e) => {
+                                        if (e.target.value) {
+                                          void handleSetGroupGoalStage4State(
+                                            c.id,
+                                            'unified',
+                                            e.target.value,
+                                          );
+                                        }
+                                      }}
+                                      className="h-8 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2 text-xs text-[#0F172A]"
+                                    >
+                                      <option value="">העבר ליעד אחוד אחר...</option>
+                                      {computedInterGoals
+                                        .filter((other) => other.id !== ig.id)
+                                        .map((other) => (
+                                          <option key={other.id} value={other.id}>
+                                            {other.title.slice(0, 38)}
+                                          </option>
+                                        ))}
+                                    </select>
+                                  ) : null}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </CompactGoalRow>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </Tabs.Content>
+
+        {/* לשונית 4: הגדרות האירוע */}
+        <Tabs.Content value="settings" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>הגדרות האירוע ושליטה בסטטוס</CardTitle>
+              <CardDescription>
+                שינוי סטטוס ל-&quot;נעול במאגר&quot; סוגר הצטרפות חדשה ומאפשר למשתתפים לצפות בתוצאות
+                הסופיות של האירוע.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSaveSettings} className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-[#0F172A]">שם האירוע</label>
+                    <Input
+                      value={settingsTitle}
+                      onChange={(e) => setSettingsTitle(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-[#0F172A]">תאריך האירוע</label>
+                    <Input
+                      type="date"
+                      dir="ltr"
+                      value={settingsDate}
+                      onChange={(e) => setSettingsDate(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-[#0F172A]">סטטוס האירוע</label>
+                    <select
+                      value={settingsStatus}
+                      onChange={(e) => setSettingsStatus(e.target.value as EventStatus)}
+                      className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-sm text-[#0F172A]"
+                    >
+                      <option value="draft">טיוטה</option>
+                      <option value="active">פעיל (פתוח להשתתפות)</option>
+                      <option value="locked">נעול במאגר (תוצאות פורסמו)</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-[#0F172A]">
+                      יעדים לדירוג לכל משתתף
+                    </label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={15}
+                      dir="ltr"
+                      value={settingsVotesCount}
+                      onChange={(e) => setSettingsVotesCount(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-[#0F172A]">
+                      עולים משולחן לשלב 4
+                    </label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={30}
+                      dir="ltr"
+                      value={settingsAdvancingLimit}
+                      onChange={(e) => setSettingsAdvancingLimit(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-sm font-medium text-[#0F172A]">
+                    הנחיית כתיבה למשתתפים (שלב 1)
+                  </label>
+                  <Textarea
+                    rows={3}
+                    value={settingsPrompt}
+                    onChange={(e) => setSettingsPrompt(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2 rounded-xl border border-[#E2E8F0] p-3.5">
+                  <label className="flex items-center gap-2.5 text-sm text-[#0F172A] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={settingsAllowQuickJoin}
+                      onChange={(e) => setSettingsAllowQuickJoin(e.target.checked)}
+                      className="h-4 w-4 accent-[#1D4ED8]"
+                    />
+                    <span>אפשר כניסה מהירה למשתתפים עם שם מלא (בסריקת QR / קוד)</span>
+                  </label>
+
+                  <label className="flex items-center gap-2.5 text-sm text-[#0F172A] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={settingsAllowSwitch}
+                      onChange={(e) => setSettingsAllowSwitch(e.target.checked)}
+                      className="h-4 w-4 accent-[#1D4ED8]"
+                    />
+                    <span>אפשר למשתתפים בלובי לבחור שולחן בעצמם</span>
+                  </label>
+                </div>
+
+                <Button type="submit" loading={busy}>
+                  <Check className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>שמור הגדרות אירוע</span>
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </Tabs.Content>
+      </Tabs.Root>
+
+      <AccessShareModal
+        open={Boolean(shareModal)}
+        onClose={() => setShareModal(null)}
+        title={shareModal?.title ?? ''}
+        subtitle={shareModal?.subtitle ?? ''}
+        code={shareModal?.code ?? ''}
+        joinUrl={shareModal?.joinUrl ?? ''}
+        roleLabel={shareModal?.roleLabel ?? ''}
+      />
+    </div>
+  );
+}

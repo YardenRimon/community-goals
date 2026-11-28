@@ -4,6 +4,11 @@ export type TableStage = 1 | 2 | 3;
 export type TableRole = 'participant' | 'facilitator';
 export type PersonalGoalBoxState = 'private' | 'proposal' | 'unified';
 export type Stage4BoxState = 'unassigned' | 'proposal' | 'unified';
+export type AccessTargetType =
+  | 'event_lobby'
+  | 'event_manager'
+  | 'table_participant'
+  | 'table_facilitator';
 
 export type Json =
   | string
@@ -87,6 +92,13 @@ export interface Database {
           status: EventStatus;
           votes_per_participant: number;
           advancing_goals_per_group: number;
+          stage1_prompt: string;
+          allow_quick_join: boolean;
+          allow_participant_table_switch: boolean;
+          participant_lobby_code: string;
+          participant_lobby_token: string;
+          manager_join_code: string;
+          manager_join_token: string;
           created_by: string;
           created_at: string;
         };
@@ -98,6 +110,13 @@ export interface Database {
           status?: EventStatus;
           votes_per_participant?: number;
           advancing_goals_per_group?: number;
+          stage1_prompt?: string;
+          allow_quick_join?: boolean;
+          allow_participant_table_switch?: boolean;
+          participant_lobby_code: string;
+          participant_lobby_token?: string;
+          manager_join_code: string;
+          manager_join_token?: string;
           created_by: string;
           created_at?: string;
         };
@@ -109,6 +128,13 @@ export interface Database {
           status?: EventStatus;
           votes_per_participant?: number;
           advancing_goals_per_group?: number;
+          stage1_prompt?: string;
+          allow_quick_join?: boolean;
+          allow_participant_table_switch?: boolean;
+          participant_lobby_code?: string;
+          participant_lobby_token?: string;
+          manager_join_code?: string;
+          manager_join_token?: string;
           created_by?: string;
           created_at?: string;
         };
@@ -123,6 +149,55 @@ export interface Database {
           {
             foreignKeyName: 'events_created_by_fkey';
             columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      event_managers: {
+        Row: {
+          id: string;
+          event_id: string;
+          user_id: string | null;
+          invited_email: string | null;
+          added_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          user_id?: string | null;
+          invited_email?: string | null;
+          added_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          event_id?: string;
+          user_id?: string | null;
+          invited_email?: string | null;
+          added_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'event_managers_event_id_fkey';
+            columns: ['event_id'];
+            isOneToOne: false;
+            referencedRelation: 'events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_managers_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'event_managers_added_by_fkey';
+            columns: ['added_by'];
             isOneToOne: false;
             referencedRelation: 'profiles';
             referencedColumns: ['id'];
@@ -202,7 +277,7 @@ export interface Database {
         Row: {
           id: string;
           event_id: string;
-          table_id: string;
+          table_id: string | null;
           user_id: string | null;
           manual_display_name: string | null;
           table_role: TableRole;
@@ -213,7 +288,7 @@ export interface Database {
         Insert: {
           id?: string;
           event_id: string;
-          table_id: string;
+          table_id?: string | null;
           user_id?: string | null;
           manual_display_name?: string | null;
           table_role?: TableRole;
@@ -224,7 +299,7 @@ export interface Database {
         Update: {
           id?: string;
           event_id?: string;
-          table_id?: string;
+          table_id?: string | null;
           user_id?: string | null;
           manual_display_name?: string | null;
           table_role?: TableRole;
@@ -485,6 +560,68 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      has_any_super_admin: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      claim_initial_super_admin: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      preview_join_target: {
+        Args: {
+          p_code?: string | null;
+          p_token?: string | null;
+        };
+        Returns: {
+          target_type: AccessTargetType;
+          event_id: string;
+          event_title: string;
+          event_status: EventStatus;
+          allow_quick_join: boolean;
+          table_id: string | null;
+          table_number: number | null;
+          table_name: string | null;
+        }[];
+      };
+      join_with_access: {
+        Args: {
+          p_code?: string | null;
+          p_token?: string | null;
+        };
+        Returns: {
+          target_type: AccessTargetType;
+          event_id: string;
+          table_id: string | null;
+          role_assigned: string;
+        }[];
+      };
+      list_event_tables_for_lobby: {
+        Args: {
+          p_event_id: string;
+        };
+        Returns: {
+          table_id: string;
+          table_number: number;
+          name: string;
+          current_stage: TableStage;
+        }[];
+      };
+      pick_lobby_table: {
+        Args: {
+          p_event_id: string;
+          p_table_id: string;
+        };
+        Returns: string;
+      };
+      submit_table_ballot: {
+        Args: {
+          p_table_id: string;
+          p_voter_participant_id: string;
+          p_ranked_goal_ids: string[];
+        };
+        Returns: undefined;
+      };
       get_table_private_goal_counts: {
         Args: {
           p_table_id: string;

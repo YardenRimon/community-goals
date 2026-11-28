@@ -1,0 +1,351 @@
+import * as React from 'react';
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import * as Tabs from '@radix-ui/react-tabs';
+import { ArrowDown, ArrowUp, GripVertical, Send } from 'lucide-react';
+import {
+  Button,
+  Card,
+  CardContent,
+  CompactGoalRow,
+  InfoPopover,
+  StatusBadge,
+} from '@/components/ui';
+import type { ConstituentAuthorRecord } from '@/lib/scoring';
+
+export interface VotableGoalItem {
+  id: string;
+  title: string;
+  authors: ConstituentAuthorRecord[];
+}
+
+interface SortableBallotItemProps {
+  id: string;
+  title: string;
+  rankIndex: number;
+  points: number;
+  totalCount: number;
+  onMove: (fromIndex: number, toIndex: number) => void;
+}
+
+function SortableBallotItem({
+  id,
+  title,
+  rankIndex,
+  points,
+  totalCount,
+  onMove,
+}: SortableBallotItemProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+  });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`flex items-center gap-2.5 rounded-xl border bg-[#FFFFFF] p-3 ${
+        isDragging ? 'border-[#1D4ED8] opacity-70 shadow-md' : 'border-[#E2E8F0]'
+      }`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        className="touch-none cursor-grab rounded p-1 text-[#475569] hover:bg-[#F1F5F9] active:cursor-grabbing"
+        aria-label="גרור לשינוי סדר"
+      >
+        <GripVertical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+      </button>
+
+      <div className="flex w-16 shrink-0 flex-col items-center rounded-lg bg-[#1D4ED8] px-2 py-1 text-center text-[#FFFFFF]">
+        <span className="text-xs font-semibold">מקום {rankIndex + 1}</span>
+        <span className="text-xs opacity-90">{points} נק׳</span>
+      </div>
+
+      <div className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-[#0F172A]">
+        {title}
+      </div>
+
+      <div className="flex shrink-0 flex-col gap-1">
+        <button
+          type="button"
+          disabled={rankIndex === 0}
+          onClick={() => onMove(rankIndex, rankIndex - 1)}
+          className="rounded border border-[#E2E8F0] p-1 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30"
+          aria-label="העלה מקום בדירוג"
+        >
+          <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          disabled={rankIndex === totalCount - 1}
+          onClick={() => onMove(rankIndex, rankIndex + 1)}
+          className="rounded border border-[#E2E8F0] p-1 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30"
+          aria-label="הורד מקום בדירוג"
+        >
+          <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export interface MobileVotingPanelProps {
+  goals: VotableGoalItem[];
+  requiredVotesCount: number;
+  selectedGoalIds: string[];
+  onChangeSelectedGoalIds: (ids: string[]) => void;
+  onSubmitBallot: (rankedIds: string[]) => Promise<void>;
+  votingLocked: boolean;
+  alreadySubmitted: boolean;
+  actingParticipantName: string;
+}
+
+export function MobileVotingPanel({
+  goals,
+  requiredVotesCount,
+  selectedGoalIds,
+  onChangeSelectedGoalIds,
+  onSubmitBallot,
+  votingLocked,
+  alreadySubmitted,
+  actingParticipantName,
+}: MobileVotingPanelProps) {
+  const [subStep, setSubStep] = React.useState<'select' | 'reorder'>('select');
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const effectiveRequired = Math.min(requiredVotesCount, goals.length);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  function toggleGoalCheckbox(goalId: string) {
+    if (votingLocked) return;
+    const idx = selectedGoalIds.indexOf(goalId);
+    if (idx !== -1) {
+      onChangeSelectedGoalIds(selectedGoalIds.filter((id) => id !== goalId));
+      return;
+    }
+    if (selectedGoalIds.length >= effectiveRequired) {
+      return;
+    }
+    onChangeSelectedGoalIds([...selectedGoalIds, goalId]);
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = selectedGoalIds.indexOf(String(active.id));
+    const newIndex = selectedGoalIds.indexOf(String(over.id));
+    if (oldIndex !== -1 && newIndex !== -1) {
+      onChangeSelectedGoalIds(arrayMove(selectedGoalIds, oldIndex, newIndex));
+    }
+  }
+
+  function handleMoveManual(fromIndex: number, toIndex: number) {
+    if (toIndex < 0 || toIndex >= selectedGoalIds.length) return;
+    onChangeSelectedGoalIds(arrayMove(selectedGoalIds, fromIndex, toIndex));
+  }
+
+  async function handleSubmit() {
+    if (selectedGoalIds.length !== effectiveRequired || votingLocked) return;
+    setSubmitting(true);
+    try {
+      await onSubmitBallot(selectedGoalIds);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const goalById = new Map(goals.map((g) => [g.id, g]));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <StatusBadge tone={alreadySubmitted ? 'success' : 'primary'}>
+            {alreadySubmitted
+              ? `הצבעה נשמרה עבור ${actingParticipantName}`
+              : `נבחרו ${selectedGoalIds.length} מתוך ${effectiveRequired}`}
+          </StatusBadge>
+          {votingLocked ? <StatusBadge tone="warning">ההצבעה נעולה</StatusBadge> : null}
+        </div>
+
+        <InfoPopover label="הוראות הצבעה" title="איך מצביעים?">
+          <p>
+            סמנו תחילה {effectiveRequired} יעדים בצ׳קבוקס הממוספר, ולאחר מכן עברו ללשונית סידור
+            הדירוג וגררו לפי סדר העדיפות (מקום 1 מעניק {effectiveRequired} נקודות, האחרון נקודה
+            אחת).
+          </p>
+        </InfoPopover>
+      </div>
+
+      <Tabs.Root
+        value={subStep}
+        onValueChange={(v) => setSubStep(v as 'select' | 'reorder')}
+        dir="rtl"
+      >
+        <Tabs.List className="grid w-full grid-cols-2 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] p-1">
+          <Tabs.Trigger
+            value="select"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#FFFFFF] data-[state=active]:text-[#0F172A]"
+          >
+            1. בחירת יעדים ({selectedGoalIds.length}/{effectiveRequired})
+          </Tabs.Trigger>
+          <Tabs.Trigger
+            value="reorder"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#FFFFFF] data-[state=active]:text-[#0F172A]"
+          >
+            2. סידור דירוג ושליחה
+          </Tabs.Trigger>
+        </Tabs.List>
+
+        <Tabs.Content value="select" className="mt-3 space-y-2.5">
+          {selectedGoalIds.length === effectiveRequired ? (
+            <Button className="w-full" onClick={() => setSubStep('reorder')}>
+              <span>נבחרו {effectiveRequired} יעדים – המשך לסידור הדירוג</span>
+            </Button>
+          ) : null}
+
+          {goals.map((g) => {
+            const rankIdx = selectedGoalIds.indexOf(g.id);
+            const isSelected = rankIdx !== -1;
+            const rankNum = rankIdx + 1;
+            const points = effectiveRequired - rankIdx;
+
+            return (
+              <CompactGoalRow
+                key={g.id}
+                title={g.title}
+                primaryMetric={`${g.authors.length} מציעים`}
+                leadingControl={
+                  <button
+                    type="button"
+                    disabled={votingLocked}
+                    onClick={() => toggleGoalCheckbox(g.id)}
+                    className={`flex h-9 w-9 flex-col items-center justify-center rounded-lg border-2 text-xs font-semibold transition ${
+                      isSelected
+                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-[#FFFFFF]'
+                        : 'border-[#CBD5E1] bg-[#FFFFFF] text-transparent hover:border-[#1D4ED8]'
+                    }`}
+                    aria-label={isSelected ? `בטל בחירת ${g.title}` : `בחר את ${g.title}`}
+                  >
+                    {isSelected ? (
+                      <>
+                        <span className="leading-none">{rankNum}</span>
+                        <span className="text-[13px] font-normal leading-none opacity-90">
+                          {points}
+                        </span>
+                      </>
+                    ) : (
+                      '.'
+                    )}
+                  </button>
+                }
+              >
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-[#0F172A]">
+                    הניסוחים האישיים והמציעים:
+                  </div>
+                  {g.authors.map((a, idx) => (
+                    <div
+                      key={`${a.participantId}-${idx}`}
+                      className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-2 text-sm text-[#0F172A]"
+                    >
+                      <span className="font-medium text-[#1D4ED8]">{a.name}: </span>
+                      <span>{a.originalContent}</span>
+                    </div>
+                  ))}
+                </div>
+              </CompactGoalRow>
+            );
+          })}
+        </Tabs.Content>
+
+        <Tabs.Content value="reorder" className="mt-3 space-y-3">
+          {selectedGoalIds.length === 0 ? (
+            <Card>
+              <CardContent className="p-4 text-center text-sm text-[#475569]">
+                סמן יעדים בלשונית הראשונה כדי לסדר את הדירוג שלהם כאן.
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext items={selectedGoalIds} strategy={verticalListSortingStrategy}>
+                  <div className="space-y-2">
+                    {selectedGoalIds.map((id, idx) => {
+                      const goal = goalById.get(id);
+                      if (!goal) return null;
+                      return (
+                        <SortableBallotItem
+                          key={id}
+                          id={id}
+                          title={goal.title}
+                          rankIndex={idx}
+                          points={effectiveRequired - idx}
+                          totalCount={selectedGoalIds.length}
+                          onMove={handleMoveManual}
+                        />
+                      );
+                    })}
+                  </div>
+                </SortableContext>
+              </DndContext>
+
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setSubStep('select')}>
+                  חזור לבחירה
+                </Button>
+                <Button
+                  className="flex-1"
+                  loading={submitting}
+                  disabled={votingLocked || selectedGoalIds.length !== effectiveRequired}
+                  onClick={() => {
+                    void handleSubmit();
+                  }}
+                >
+                  <Send className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    {selectedGoalIds.length === effectiveRequired
+                      ? `שלח הצבעה (${actingParticipantName})`
+                      : `בחר עוד ${effectiveRequired - selectedGoalIds.length} יעדים`}
+                  </span>
+                </Button>
+              </div>
+            </>
+          )}
+        </Tabs.Content>
+      </Tabs.Root>
+    </div>
+  );
+}
