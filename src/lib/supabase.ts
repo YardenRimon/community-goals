@@ -17,6 +17,25 @@ export const supabase: SupabaseClient<Database> | null = env.configured
 
 export const MIGRATION_0002_SQL = migration0002Sql;
 
+export interface AuthProviders {
+  google: boolean;
+  anonymous: boolean;
+}
+
+export async function getEnabledAuthProviders(signal: AbortSignal): Promise<AuthProviders> {
+  if (!env.configured) return { google: false, anonymous: false };
+  const response = await fetch(new URL('/auth/v1/settings', env.url), {
+    headers: { apikey: env.anonKey },
+    signal,
+  });
+  if (!response.ok) throw new Error('Could not load authentication settings');
+  const { external } = await response.json();
+  return {
+    google: external?.google === true,
+    anonymous: external?.anonymous_users === true,
+  };
+}
+
 export interface SupabaseConnectionResult {
   status: 'unconfigured' | 'connected' | 'migration_0002_needed' | 'schema_missing' | 'error';
   message: string;

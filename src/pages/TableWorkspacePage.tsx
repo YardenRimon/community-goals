@@ -50,6 +50,32 @@ type PersonalGoalRow = Database['public']['Tables']['personal_goals']['Row'];
 type GroupGoalRow = Database['public']['Tables']['group_unified_goals']['Row'];
 type VoteRow = Database['public']['Tables']['group_votes']['Row'];
 
+const EMPTY_VOTE_DRAFT: string[] = [];
+
+function useTableDraft<T>(scope: string | null, initial: T): [T, (value: T) => void] {
+  const key = scope && `community-goals:draft:${scope}`;
+  const [stored, setStored] = React.useState<{ key: string; value: T } | null>(null);
+  const original = React.useMemo(() => {
+    if (!key) return initial;
+    try {
+      const entry = localStorage.getItem(key);
+      return entry === null ? initial : (JSON.parse(entry) as T);
+    } catch {
+      return initial;
+    }
+  }, [key, initial]);
+  const save = React.useCallback((value: T) => {
+    if (!key) return;
+    setStored({ key, value });
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Keep the draft in memory if the browser disallows storage.
+    }
+  }, [key]);
+  return [stored?.key === key ? stored.value : original, save];
+}
+
 export function TableWorkspacePage() {
   const { tableId } = useParams<{ tableId: string }>();
   const navigate = useNavigate();
@@ -72,18 +98,10 @@ export function TableWorkspacePage() {
 
   // Acting participant (for facilitator entering goals/votes on behalf of phone-less member)
   const [actingParticipantId, setActingParticipantId] = React.useState<string>('');
+  const [tableView, setTableView] = React.useState<'manage' | 'participate' | null>(null);
   const [showQrModal, setShowQrModal] = React.useState(false);
   const [manualNameInput, setManualNameInput] = React.useState('');
 
-  // Stage 1 Personal Input (with localStorage draft backup)
-  const draftKey = `draft-goal-${tableId ?? 'none'}`;
-  const [newGoalText, setNewGoalText] = React.useState(() => {
-    try {
-      return localStorage.getItem(draftKey) ?? '';
-    } catch {
-      return '';
-    }
-  });
   const [editingGoalId, setEditingGoalId] = React.useState<string | null>(null);
   const [editingGoalText, setEditingGoalText] = React.useState('');
 
@@ -92,39 +110,12 @@ export function TableWorkspacePage() {
   const [editingUnifiedId, setEditingUnifiedId] = React.useState<string | null>(null);
   const [editingUnifiedTitle, setEditingUnifiedTitle] = React.useState('');
 
-  // Stage 3 Voting Selection (with localStorage backup)
-  const voteDraftKey = `draft-votes-${tableId ?? 'none'}`;
-  const [selectedVoteIds, setSelectedVoteIds] = React.useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem(voteDraftKey);
-      return saved ? (JSON.parse(saved) as string[]) : [];
-    } catch {
-      return [];
-    }
-  });
-
   function showToast(msg: string) {
     setToastMsg(msg);
     setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? null : prev));
     }, 3200);
   }
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem(draftKey, newGoalText);
-    } catch {
-      // ignore storage errors
-    }
-  }, [draftKey, newGoalText]);
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem(voteDraftKey, JSON.stringify(selectedVoteIds));
-    } catch {
-      // ignore storage errors
-    }
-  }, [voteDraftKey, selectedVoteIds]);
 
   const loadWorkspace = React.useCallback(async () => {
     if (!supabase || !tableId || !user) return;
@@ -269,11 +260,21 @@ export function TableWorkspacePage() {
 
   const myParticipant = participants.find((p) => p.user_id === user?.id) ?? null;
   const isSuperAdmin = profile?.system_role === 'super_admin';
-  const isFacilitator =
-    isSuperAdmin || isEventManager || myParticipant?.table_role === 'facilitator';
+  const canManageTable = isSuperAdmin || isEventManager || myParticipant?.table_role === 'facilitator';
+  const canChooseTableView = canManageTable && Boolean(myParticipant);
+  const defaultTableView = myParticipant?.table_role === 'participant' ? 'participate' : 'manage';
+  const isFacilitator = canManageTable && (!canChooseTableView || (tableView ?? defaultTableView) === 'manage');
 
+  const manualParticipants = participants.filter((p) => p.user_id === null);
   const actingParticipant =
-    participants.find((p) => p.id === actingParticipantId) ?? myParticipant ?? null;
+    (isFacilitator ? manualParticipants.find((p) => p.id === actingParticipantId) : undefined) ??
+    myParticipant;
+
+  const draftScope = tableId && user?.id && actingParticipant?.id
+    ? `${tableId}:${user.id}:${actingParticipant.id}`
+    : null;
+  const [newGoalText, setNewGoalText] = useTableDraft(draftScope && `goal:${draftScope}`, '');
+  const [selectedVoteIds, setSelectedVoteIds] = useTableDraft(draftScope && `votes:${draftScope}`, EMPTY_VOTE_DRAFT);
 
   // Hydrate existing vote ballot from DB if local selection is empty
   React.useEffect(() => {
@@ -284,7 +285,7 @@ export function TableWorkspacePage() {
     if (myExistingVotes.length > 0 && selectedVoteIds.length === 0) {
       setSelectedVoteIds(myExistingVotes.map((v) => v.group_unified_goal_id));
     }
-  }, [actingParticipant, selectedVoteIds.length, votes]);
+  }, [actingParticipant, selectedVoteIds.length, setSelectedVoteIds, votes]);
 
   function getParticipantName(part: ParticipantRow): string {
     if (part.manual_display_name) return part.manual_display_name;
@@ -303,7 +304,12 @@ export function TableWorkspacePage() {
     if (stage === 2 && !tableRow.active_turn_participant_id && participants.length > 0) {
       updates.active_turn_participant_id = participants[0].id;
     }
-    await supabase.from('event_tables').update(updates).eq('id', tableRow.id);
+    setErrorMsg(null);
+    const { error } = await supabase.from('event_tables').update(updates).eq('id', tableRow.id);
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
     await loadWorkspace();
   }
 
@@ -393,71 +399,27 @@ export function TableWorkspacePage() {
 
   // Stage 2: Present to Proposal / Join Similar / Return to Private (NEVER chain .select() when setting private!)
   async function handlePresentToAll(goal: PersonalGoalRow) {
-    if (!supabase || !tableRow) return;
-    const proposalGoals = personalGoals.filter((pg) => pg.box_state === 'proposal');
-    const isOpeningNew = proposalGoals.length === 0;
-
-    const { error } = await supabase
-      .from('personal_goals')
-      .update({
-        box_state: 'proposal',
-        is_proposal_starter: isOpeningNew,
-      })
-      .eq('id', goal.id);
-
+    if (!supabase) return;
+    setErrorMsg(null);
+    const { data: startedProposal, error } = await supabase.rpc('present_personal_goal', {
+      p_goal_id: goal.id,
+    });
     if (error) {
       setErrorMsg(error.message);
       return;
     }
-
-    if (isOpeningNew) {
-      await supabase
-        .from('event_tables')
-        .update({ has_presented_in_turn: true })
-        .eq('id', tableRow.id);
-      if (!mergeTitleInput.trim()) {
-        setMergeTitleInput(goal.content);
-      }
-    }
+    if (startedProposal && !mergeTitleInput.trim()) setMergeTitleInput(goal.content);
     await loadWorkspace();
   }
 
   async function handleReturnGoalToPrivate(goal: PersonalGoalRow) {
-    if (!supabase || !tableRow) return;
-    const oldUnifiedId = goal.group_unified_goal_id;
-    const wasStarter = goal.box_state === 'proposal' && goal.is_proposal_starter;
-
-    // CRITICAL RLS RULE: do NOT chain .select() when updating another participant's goal back to 'private'!
-    const { error } = await supabase
-      .from('personal_goals')
-      .update({
-        box_state: 'private',
-        is_proposal_starter: false,
-        group_unified_goal_id: null,
-      })
-      .eq('id', goal.id);
-
+    if (!supabase) return;
+    setErrorMsg(null);
+    const { error } = await supabase.rpc('return_personal_goal_to_private', { p_goal_id: goal.id });
     if (error) {
       setErrorMsg(error.message);
       return;
     }
-
-    if (wasStarter) {
-      await supabase
-        .from('event_tables')
-        .update({ has_presented_in_turn: false })
-        .eq('id', tableRow.id);
-    }
-
-    if (oldUnifiedId) {
-      const remaining = personalGoals.filter(
-        (pg) => pg.id !== goal.id && pg.group_unified_goal_id === oldUnifiedId,
-      );
-      if (remaining.length === 0) {
-        await supabase.from('group_unified_goals').delete().eq('id', oldUnifiedId);
-      }
-    }
-
     showToast('היעד הוחזר למצב פרטי');
     await loadWorkspace();
   }
@@ -493,55 +455,14 @@ export function TableWorkspacePage() {
     await loadWorkspace();
   }
 
-  async function handleAdvanceTurn(currentParticipantId?: string) {
-    if (!supabase || !tableRow || participants.length === 0) return;
-
-    const activeId = currentParticipantId ?? tableRow.active_turn_participant_id ?? participants[0].id;
-    const currentRound = tableRow.round_number;
-
-    await supabase
-      .from('event_participants')
-      .update({ presented_in_round: currentRound })
-      .eq('id', activeId);
-
-    const updatedParticipants = participants.map((p) =>
-      p.id === activeId ? { ...p, presented_in_round: currentRound } : p,
-    );
-
-    const currentIdx = updatedParticipants.findIndex((p) => p.id === activeId);
-    let nextParticipant: ParticipantRow | null = null;
-
-    for (let offset = 1; offset <= updatedParticipants.length; offset += 1) {
-      const candidate = updatedParticipants[(currentIdx + offset) % updatedParticipants.length];
-      const priv = privateCounts[candidate.id] ?? 0;
-      if (candidate.presented_in_round < currentRound && priv > 0) {
-        nextParticipant = candidate;
-        break;
-      }
+  async function handleAdvanceTurn() {
+    if (!supabase || !tableRow) return;
+    setErrorMsg(null);
+    const { error } = await supabase.rpc('advance_table_turn', { p_table_id: tableRow.id });
+    if (error) {
+      setErrorMsg(error.message);
+      return;
     }
-
-    let nextRound = currentRound;
-    if (!nextParticipant) {
-      nextRound = currentRound + 1;
-      for (let offset = 1; offset <= updatedParticipants.length; offset += 1) {
-        const candidate = updatedParticipants[(currentIdx + offset) % updatedParticipants.length];
-        const priv = privateCounts[candidate.id] ?? 0;
-        if (priv > 0) {
-          nextParticipant = candidate;
-          break;
-        }
-      }
-    }
-
-    await supabase
-      .from('event_tables')
-      .update({
-        round_number: nextRound,
-        active_turn_participant_id: nextParticipant?.id ?? activeId,
-        has_presented_in_turn: false,
-      })
-      .eq('id', tableRow.id);
-
     await loadWorkspace();
   }
 
@@ -568,44 +489,21 @@ export function TableWorkspacePage() {
 
   async function handleSaveProposalAsUnifiedGoal(event: React.FormEvent) {
     event.preventDefault();
-    if (!supabase || !tableRow || !eventRow) return;
-    const proposalGoals = personalGoals.filter((pg) => pg.box_state === 'proposal');
-    if (proposalGoals.length === 0) {
-      setErrorMsg('אין כרגע יעדים בתיבת ההצעה לאיחוד.');
-      return;
-    }
-
-    const title = mergeTitleInput.trim() || proposalGoals[0].content;
+    if (!supabase || !tableRow) return;
     setBusy(true);
+    setErrorMsg(null);
     try {
-      const { data: createdUnified, error } = await supabase
-        .from('group_unified_goals')
-        .insert({
-          event_id: eventRow.id,
-          table_id: tableRow.id,
-          title,
-        })
-        .select('*')
-        .single();
-
-      if (error || !createdUnified) {
-        setErrorMsg(error?.message ?? 'שגיאה בשמירת יעד אחוד.');
+      const { error } = await supabase.rpc('merge_table_proposal', {
+        p_table_id: tableRow.id,
+        p_title: mergeTitleInput.trim(),
+      });
+      if (error) {
+        setErrorMsg(error.message);
         return;
       }
-
-      const ids = proposalGoals.map((pg) => pg.id);
-      await supabase
-        .from('personal_goals')
-        .update({
-          box_state: 'unified',
-          is_proposal_starter: false,
-          group_unified_goal_id: createdUnified.id,
-        })
-        .in('id', ids);
-
       setMergeTitleInput('');
-      await handleAdvanceTurn();
       showToast('תיבת היעד האחוד נשמרה והתור עבר הלאה');
+      await loadWorkspace();
     } finally {
       setBusy(false);
     }
@@ -639,45 +537,16 @@ export function TableWorkspacePage() {
   }
 
   async function handleToggleVotingLock() {
-    if (!supabase || !tableRow || !eventRow) return;
-    const nextLocked = !tableRow.voting_locked;
-
-    await supabase
-      .from('event_tables')
-      .update({ voting_locked: nextLocked })
-      .eq('id', tableRow.id);
-
-    if (nextLocked) {
-      // Auto-mark top N advancing goals upon locking voting
-      const maxPts = Math.min(eventRow.votes_per_participant, Math.max(1, groupGoals.length));
-      const ranked = rankGroupGoals(
-        groupGoals.map((gg) => ({
-          id: gg.id,
-          tableId: gg.table_id,
-          title: gg.title,
-          advancesToStage4: gg.advances_to_stage4,
-          authors: [],
-          votes: votes
-            .filter((v) => v.group_unified_goal_id === gg.id)
-            .map((v) => ({
-              voterParticipantId: v.voter_participant_id,
-              voterName: '',
-              points: v.points,
-            })),
-        })),
-        { maxPointsPerVote: maxPts, advancingLimit: eventRow.advancing_goals_per_group },
-      );
-
-      await Promise.all(
-        ranked.goals.map((rg) =>
-          supabase!
-            .from('group_unified_goals')
-            .update({ advances_to_stage4: rg.autoAdvances })
-            .eq('id', rg.id),
-        ),
-      );
+    if (!supabase || !tableRow) return;
+    setErrorMsg(null);
+    const { error } = await supabase.rpc('set_table_voting_lock', {
+      p_table_id: tableRow.id,
+      p_locked: !tableRow.voting_locked,
+    });
+    if (error) {
+      setErrorMsg(error.message);
+      return;
     }
-
     await loadWorkspace();
   }
 
@@ -802,6 +671,18 @@ export function TableWorkspacePage() {
           </div>
         </div>
 
+        {canChooseTableView ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setActingParticipantId('');
+              setTableView(isFacilitator ? 'participate' : 'manage');
+            }}
+          >
+            {isFacilitator ? 'עבור להשתתפות אישית' : 'עבור לניהול השולחן'}
+          </Button>
+        ) : null}
         {isFacilitator ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => setShowQrModal(true)}>
@@ -856,7 +737,7 @@ export function TableWorkspacePage() {
                 ))}
               </div>
 
-              {participants.some((p) => p.user_id === null) ? (
+              {manualParticipants.length > 0 ? (
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-[#475569]">פועל בשם:</span>
                   <select
@@ -864,10 +745,12 @@ export function TableWorkspacePage() {
                     onChange={(e) => setActingParticipantId(e.target.value)}
                     className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 text-sm text-[#0F172A]"
                   >
-                    {participants.map((p) => (
+                    <option value={myParticipant?.id ?? ''}>
+                      {myParticipant ? 'החשבון שלי' : 'בחר משתתף ללא טלפון'}
+                    </option>
+                    {manualParticipants.map((p) => (
                       <option key={p.id} value={p.id}>
                         {getParticipantName(p)}
-                        {p.user_id === null ? ' (ללא טלפון)' : ''}
                       </option>
                     ))}
                   </select>
@@ -906,10 +789,12 @@ export function TableWorkspacePage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <CardTitle>
-                      היעדים שלי ({actingParticipant ? getParticipantName(actingParticipant) : ''})
+                      {actingParticipant ? `יעדים אישיים (${getParticipantName(actingParticipant)})` : 'הזנת יעדים אישיים'}
                     </CardTitle>
                     <CardDescription>
-                      כל יעד נשמר באופן פרטי אצלך עד שתבחר להציג אותו בסבב הקבוצתי.
+                      {actingParticipant
+                        ? 'היעד יישאר פרטי עד להצגתו בסבב הקבוצתי.'
+                        : 'כדי להזין יעד, הצטרף כמשתתף או הוסף ובחר משתתף ללא טלפון.'}
                     </CardDescription>
                   </div>
                   <InfoPopover label="הנחיה לניסוח" title="איך לנסח יעד קונקרטי?">
@@ -918,22 +803,24 @@ export function TableWorkspacePage() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
-                <form onSubmit={handleAddPersonalGoal} className="flex flex-col gap-2 sm:flex-row">
-                  <div className="flex-1">
-                    <Input
-                      value={newGoalText}
-                      onChange={(e) => setNewGoalText(e.target.value)}
-                      placeholder="אני מודה על כך ש..."
-                    />
-                  </div>
-                  <Button type="submit" loading={busy} disabled={!newGoalText.trim() || !actingParticipant}>
-                    <Plus className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                    <span>הוסף</span>
-                  </Button>
-                </form>
+                {actingParticipant ? (
+                  <form onSubmit={handleAddPersonalGoal} className="flex flex-col gap-2 sm:flex-row">
+                    <div className="flex-1">
+                      <Input
+                        value={newGoalText}
+                        onChange={(e) => setNewGoalText(e.target.value)}
+                        placeholder="אני מודה על כך ש..."
+                      />
+                    </div>
+                    <Button type="submit" loading={busy} disabled={!newGoalText.trim() || !actingParticipant}>
+                      <Plus className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+                      <span>הוסף</span>
+                    </Button>
+                  </form>
+                ) : null}
 
                 <div className="space-y-2">
-                  {myPrivateGoals.length === 0 ? (
+                  {!actingParticipant ? null : myPrivateGoals.length === 0 ? (
                     <EmptyState
                       icon={<Lock className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
                       title="טרם הזנת יעדים אישיים"
@@ -1081,7 +968,7 @@ export function TableWorkspacePage() {
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      void handleAdvanceTurn(actingParticipant?.id);
+                      void handleAdvanceTurn();
                     }}
                   >
                     <SkipForward className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

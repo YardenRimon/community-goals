@@ -26,6 +26,7 @@ export function AuthCard({
   onSuccess,
 }: AuthCardProps) {
   const {
+    providers,
     signInWithPassword,
     signUpWithPassword,
     sendEmailOtp,
@@ -33,7 +34,7 @@ export function AuthCard({
     signInWithGoogle,
   } = useAuth();
 
-  const [mode, setMode] = React.useState<'password' | 'otp'>('password');
+  const [mode, setMode] = React.useState<'password' | 'otp'>(redirectHash ? 'otp' : 'password');
   const [isSignUp, setIsSignUp] = React.useState(false);
   const [displayNameHe, setDisplayNameHe] = React.useState('');
   const [email, setEmail] = React.useState('');
@@ -142,24 +143,28 @@ export function AuthCard({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          disabled={busy}
-          onClick={() => {
-            void handleGoogleLogin();
-          }}
-        >
-          <LogIn className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-          <span>המשך עם חשבון Google</span>
-        </Button>
+        {providers.google ? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={busy}
+              onClick={() => {
+                void handleGoogleLogin();
+              }}
+            >
+              <LogIn className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              <span>המשך עם חשבון Google</span>
+            </Button>
 
-        <div className="relative flex items-center py-1">
-          <div className="flex-grow border-t border-[#E2E8F0]" />
-          <span className="mx-3 shrink text-xs text-[#475569]">או באמצעות אימייל</span>
-          <div className="flex-grow border-t border-[#E2E8F0]" />
-        </div>
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-[#E2E8F0]" />
+              <span className="mx-3 shrink text-xs text-[#475569]">או באמצעות אימייל</span>
+              <div className="flex-grow border-t border-[#E2E8F0]" />
+            </div>
+          </>
+        ) : null}
 
         <Tabs.Root
           value={mode}
