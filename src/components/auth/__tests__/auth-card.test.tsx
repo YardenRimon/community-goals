@@ -18,10 +18,10 @@ beforeEach(() => {
 it('accepts a pasted eight-digit code with spaces and preserves the leading zero on failure', async () => {
   const user = userEvent.setup();
   auth.verifyEmailOtp.mockResolvedValueOnce({ ok: false, error: 'הקוד פג תוקף.' });
-  render(<AuthCard />);
+  render(<AuthCard redirectHash="#/join?code=TABLE-1" />);
   await user.type(screen.getByRole('textbox', { name: 'כתובת מייל' }), 'test@example.com');
-  await user.click(screen.getByRole('button', { name: 'שליחת קוד למייל' }));
-  expect(auth.sendEmailOtp).toHaveBeenCalledWith('test@example.com');
+  await user.click(screen.getByRole('button', { name: 'שליחת קישור וקוד למייל' }));
+  expect(auth.sendEmailOtp).toHaveBeenCalledWith('test@example.com', '#/join?code=TABLE-1');
   const code = await screen.findByRole('textbox', { name: 'קוד כניסה' });
   expect(code).toHaveFocus();
   await user.paste('0123 4567');
@@ -39,7 +39,7 @@ it('pastes digits from the clipboard on request without submitting the form', as
   const user = userEvent.setup();
   render(<AuthCard />);
   await user.type(screen.getByRole('textbox', { name: 'כתובת מייל' }), 'test@example.com');
-  await user.click(screen.getByRole('button', { name: 'שליחת קוד למייל' }));
+  await user.click(screen.getByRole('button', { name: 'שליחת קישור וקוד למייל' }));
   const field = await screen.findByRole('textbox', { name: 'קוד כניסה' });
 
   await navigator.clipboard.writeText(' 0123 4567 ');

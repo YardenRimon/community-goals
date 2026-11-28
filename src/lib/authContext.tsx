@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { getEnabledAuthProviders, supabase, type AuthProviders } from '@/lib/supabase';
 import { prepareGoogleRedirect } from '@/lib/googleOAuth';
+import { prepareEmailRedirect } from '@/lib/emailLink';
 import type { Database } from '@/types/database';
 
 export type ProfileRow = Database['public']['Tables']['profiles']['Row'];
@@ -27,7 +28,7 @@ interface AuthContextValue {
     password: string,
     displayNameHe: string,
   ) => Promise<AuthActionResult>;
-  sendEmailOtp: (email: string) => Promise<AuthActionResult>;
+  sendEmailOtp: (email: string, redirectHash?: string) => Promise<AuthActionResult>;
   verifyEmailOtp: (email: string, token: string) => Promise<AuthActionResult>;
   signInWithGoogle: (redirectHash?: string) => Promise<AuthActionResult>;
   signInQuickGuest: (displayNameHe: string) => Promise<AuthActionResult>;
@@ -184,9 +185,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [refreshProfile],
   );
 
-  const sendEmailOtp = React.useCallback(async (email: string): Promise<AuthActionResult> => {
+  const sendEmailOtp = React.useCallback(async (email: string, redirectHash?: string): Promise<AuthActionResult> => {
     if (!supabase) return { ok: false, error: 'חיבור Supabase אינו מוגדר.' };
-    const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL || '/community-goals/'}`;
+    const base = `${window.location.origin}${import.meta.env.BASE_URL || '/community-goals/'}`;
+    const redirectTo = prepareEmailRedirect(base, redirectHash);
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
       options: {

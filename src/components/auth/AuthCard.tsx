@@ -77,7 +77,7 @@ export function AuthCard({
 
   async function requestCode() {
     await run(async () => {
-      const result = await sendEmailOtp(email);
+      const result = await sendEmailOtp(email, redirectHash);
       if (!result.ok) {
         setError(result.error ?? 'לא הצלחנו לשלוח קוד. נסה שוב.');
         return;
@@ -139,7 +139,7 @@ export function AuthCard({
           </h1>
           {mode === 'code' ? (
             <p className="break-words text-sm text-ink-secondary">
-              שלחנו קוד לכתובת <bdi dir="ltr" className="font-medium">{email.trim()}</bdi>.
+              שלחנו קישור כניסה וקוד לכתובת <bdi dir="ltr" className="font-medium">{email.trim()}</bdi>.
             </p>
           ) : description ? <p className="text-sm text-ink-secondary">{description}</p> : null}
         </div>
@@ -176,7 +176,7 @@ export function AuthCard({
               key="otp"
               ref={codeRef}
               label="קוד כניסה"
-              hint="אם המקלדת מציעה קוד, אפשר לבחור בו כאן."
+              hint="אם הקישור במייל לא נפתח, אפשר להשתמש בקוד."
               error={error ?? undefined}
               dir="ltr"
               inputMode="numeric"
@@ -212,7 +212,7 @@ export function AuthCard({
           ) : null}
           <Button type="submit" className="w-full" loading={busy}>
             {mode === 'email' ? <Mail className="size-[18px]" aria-hidden="true" /> : null}
-            {mode === 'email' ? 'שליחת קוד למייל' : mode === 'signup' ? 'פתיחת חשבון' : 'כניסה'}
+            {mode === 'email' ? 'שליחת קישור וקוד למייל' : mode === 'signup' ? 'פתיחת חשבון' : 'כניסה'}
           </Button>
         </form>
 
