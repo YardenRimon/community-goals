@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -593,7 +594,7 @@ function TableWorkspace() {
   if ((loading && user) || authLoading) {
     return (
       <Card>
-        <CardContent className="p-6 text-center text-sm text-[#475569]">
+        <CardContent className="p-6 text-center text-sm text-ink-secondary">
           טוען את סביבת העבודה של השולחן...
         </CardContent>
       </Card>
@@ -683,6 +684,19 @@ function TableWorkspace() {
 
   return (
     <div className="space-y-4">
+      <Breadcrumbs items={[
+        {
+          label: eventRow.title,
+          to: isFacilitator ? `/events/${eventRow.id}/manage`
+            : eventRow.status === 'locked' ? `/events/${eventRow.id}/lobby` : undefined,
+        },
+        { label: tableRow.name },
+        {
+          label: tableRow.current_stage === 1 ? 'שלב 1 · כתיבת יעדים'
+            : tableRow.current_stage === 2 ? 'שלב 2 · איחוד יעדים בשולחן'
+              : tableRow.voting_locked ? 'שלב 3 · תוצאות ההצבעה' : 'שלב 3 · הצבעה',
+        },
+      ]} />
       {/* כותרת עליונה של השולחן */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -691,9 +705,9 @@ function TableWorkspace() {
             <span>חזרה</span>
           </Button>
           <div>
-            <div className="text-xs text-[#475569]">{eventRow.title}</div>
+            <div className="text-xs text-ink-secondary">{eventRow.title}</div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-semibold text-[#0F172A]">{tableRow.name}</h1>
+              <h1 className="text-lg font-semibold text-ink-primary">{tableRow.name}</h1>
               <StatusBadge tone="primary">שלב {tableRow.current_stage} מתוך 3</StatusBadge>
               <StatusBadge tone="neutral">
                 {isFacilitator ? 'תצוגת מנחה שולחן' : 'תצוגת משתתף'}
@@ -778,13 +792,13 @@ function TableWorkspace() {
 
               {manualParticipants.length > 0 ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-[#475569]">פועל בשם:</span>
+                  <span className="text-xs font-medium text-ink-secondary">פועל בשם:</span>
                   <select
                     value={actingParticipant?.id ?? ''}
                     onChange={(e) => switchActingParticipant(e.target.value)}
                     disabled={busy || submittingBallot}
                     aria-label="מזין עבור"
-                    className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 text-sm text-[#0F172A]"
+                    className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
                   >
                     <option value={myParticipant?.id ?? ''}>
                       {myParticipant ? 'החשבון שלי' : 'בחר משתתף ללא טלפון'}
@@ -801,7 +815,7 @@ function TableWorkspace() {
 
             <form
               onSubmit={handleAddManualMember}
-              className="flex flex-col gap-2 border-t border-[#E2E8F0] pt-3 sm:flex-row"
+              className="flex flex-col gap-2 border-t border-border-subtle pt-3 sm:flex-row"
             >
               <div className="flex-1">
                 <Input
@@ -874,7 +888,7 @@ function TableWorkspace() {
                     myPrivateGoals.map((goal) => (
                       <div
                         key={goal.id}
-                        className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3"
+                        className="rounded-xl border border-border-subtle bg-surface p-3"
                       >
                         {editingGoalId === goal.id ? (
                           <div className="space-y-2">
@@ -902,7 +916,7 @@ function TableWorkspace() {
                           </div>
                         ) : (
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-[15px] font-medium leading-6 text-[#0F172A]">
+                            <p className="text-[15px] font-medium leading-6 text-ink-primary">
                               {goal.content}
                             </p>
                             <div className="flex shrink-0 items-center gap-1">
@@ -955,9 +969,9 @@ function TableWorkspace() {
                   {participants.map((p) => (
                     <div
                       key={p.id}
-                      className="flex items-center justify-between rounded-xl border border-[#E2E8F0] px-3.5 py-2.5 text-sm"
+                      className="flex items-center justify-between rounded-xl border border-border-subtle px-3.5 py-2.5 text-sm"
                     >
-                      <span className="font-medium text-[#0F172A]">{getParticipantName(p)}</span>
+                      <span className="font-medium text-ink-primary">{getParticipantName(p)}</span>
                       <StatusBadge tone="neutral">{privateCounts[p.id] ?? 0} יעדים</StatusBadge>
                     </div>
                   ))}
@@ -979,7 +993,7 @@ function TableWorkspace() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge tone="primary">סבב {tableRow.round_number}</StatusBadge>
-                  <span className="text-sm font-semibold text-[#0F172A]">
+                  <span className="text-sm font-semibold text-ink-primary">
                     תורו כעת:{' '}
                     {activeTurnParticipant ? getParticipantName(activeTurnParticipant) : 'ממתין'}
                   </span>
@@ -1038,7 +1052,7 @@ function TableWorkspace() {
                             ? 'border-[#1D4ED8] bg-[#1D4ED8] font-medium text-[#FFFFFF]'
                             : doneRound
                               ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
-                              : 'border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A] hover:border-[#1D4ED8]'
+                              : 'border-border-subtle bg-surface text-ink-primary hover:border-[#1D4ED8]'
                         }`}
                       >
                         <span>{getParticipantName(p)}</span>
@@ -1063,7 +1077,7 @@ function TableWorkspace() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {proposalGoals.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-[#E2E8F0] p-4 text-center text-sm text-[#475569]">
+                    <p className="rounded-xl border border-dashed border-border-subtle p-4 text-center text-sm text-ink-secondary">
                       ממתינים ש-
                       {activeTurnParticipant ? getParticipantName(activeTurnParticipant) : 'המשתתף'}
                       {' '}ילחץ &quot;הצג לכולם&quot; על יעד אחד.
@@ -1083,7 +1097,7 @@ function TableWorkspace() {
                               {author ? getParticipantName(author) : 'משתתף'}
                               {pg.is_proposal_starter ? ' • פתח את ההצעה' : ' • צורף כדומה'}
                             </div>
-                            <p className="text-[15px] font-medium text-[#0F172A]">{pg.content}</p>
+                            <p className="text-[15px] font-medium text-ink-primary">{pg.content}</p>
                             <div className="flex flex-wrap items-center gap-2">
                               {isFacilitator ? (
                                 <Button
@@ -1117,7 +1131,7 @@ function TableWorkspace() {
                                       void handleMoveGoalToUnified(pg, e.target.value);
                                     }
                                   }}
-                                  className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2 text-xs text-[#0F172A]"
+                                  className="h-9 rounded-lg border border-border-subtle bg-surface px-2 text-xs text-ink-primary"
                                 >
                                   <option value="">העבר ליעד אחוד אחר...</option>
                                   {groupGoals.map((gg) => (
@@ -1137,9 +1151,9 @@ function TableWorkspace() {
                   {isFacilitator && proposalGoals.length > 0 ? (
                     <form
                       onSubmit={handleSaveProposalAsUnifiedGoal}
-                      className="space-y-2.5 border-t border-[#E2E8F0] pt-3"
+                      className="space-y-2.5 border-t border-border-subtle pt-3"
                     >
-                      <label className="block text-sm font-medium text-[#0F172A]">
+                      <label className="block text-sm font-medium text-ink-primary">
                         כותרת היעד האחוד
                       </label>
                       <Textarea
@@ -1171,14 +1185,14 @@ function TableWorkspace() {
                   </CardHeader>
                   <CardContent className="space-y-2">
                     {myPrivateGoals.length === 0 ? (
-                      <p className="text-sm text-[#475569]">
+                      <p className="text-sm text-ink-secondary">
                         אין יעדים פרטיים ממתינים אצל {getParticipantName(actingParticipant)}.
                       </p>
                     ) : (
                       myPrivateGoals.map((pg) => (
                         <div
                           key={pg.id}
-                          className="rounded-xl border border-[#E2E8F0] p-3 space-y-2"
+                          className="rounded-xl border border-border-subtle p-3 space-y-2"
                         >
                           {editingGoalId === pg.id ? (
                             <div className="space-y-2">
@@ -1206,7 +1220,7 @@ function TableWorkspace() {
                             </div>
                           ) : (
                             <>
-                              <p className="text-[15px] font-medium text-[#0F172A]">{pg.content}</p>
+                              <p className="text-[15px] font-medium text-ink-primary">{pg.content}</p>
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 {canOpenProposal ? (
                                   <Button
@@ -1230,7 +1244,7 @@ function TableWorkspace() {
                                     <span>יש לי דומה</span>
                                   </Button>
                                 ) : (
-                                  <span className="text-xs text-[#475569]">ממתין לתורך בסבב</span>
+                                  <span className="text-xs text-ink-secondary">ממתין לתורך בסבב</span>
                                 )}
 
                                 <div className="flex items-center gap-1">
@@ -1278,7 +1292,7 @@ function TableWorkspace() {
                 </CardHeader>
                 <CardContent className="space-y-2.5">
                   {groupGoals.length === 0 ? (
-                    <p className="text-sm text-[#475569]">טרם נשמרו יעדים אחודים בשולחן.</p>
+                    <p className="text-sm text-ink-secondary">טרם נשמרו יעדים אחודים בשולחן.</p>
                   ) : (
                     groupGoals.map((gg, idx) => {
                       const members = personalGoals.filter(
@@ -1334,9 +1348,9 @@ function TableWorkspace() {
                               return (
                                 <div
                                   key={mr.id}
-                                  className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-2.5 space-y-2"
+                                  className="rounded-lg border border-border-subtle bg-surface p-2.5 space-y-2"
                                 >
-                                  <div className="text-sm text-[#0F172A]">
+                                  <div className="text-sm text-ink-primary">
                                     <span className="font-medium text-[#1D4ED8]">
                                       {author ? getParticipantName(author) : 'משתתף'}:{' '}
                                     </span>
@@ -1363,7 +1377,7 @@ function TableWorkspace() {
                                               void handleMoveGoalToUnified(mr, e.target.value);
                                             }
                                           }}
-                                          className="h-8 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2 text-xs text-[#0F172A]"
+                                          className="h-8 rounded-lg border border-border-subtle bg-surface px-2 text-xs text-ink-primary"
                                         >
                                           <option value="">העבר ליעד אחוד אחר...</option>
                                           {groupGoals
@@ -1458,7 +1472,7 @@ function TableWorkspace() {
                   >
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-xs text-[#475569]">
+                        <div className="text-xs text-ink-secondary">
                           מציעים: {g.authors.map((a) => a.name).join(', ') || 'ללא'}
                         </div>
                         <Button
@@ -1482,10 +1496,10 @@ function TableWorkspace() {
                         ).map((pt) => (
                           <div
                             key={pt}
-                            className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2 py-1.5 text-center"
+                            className="rounded-lg border border-border-subtle bg-surface px-2 py-1.5 text-center"
                           >
-                            <div className="text-xs text-[#475569]">ציון {pt}</div>
-                            <div className="text-sm font-semibold text-[#0F172A]">
+                            <div className="text-xs text-ink-secondary">ציון {pt}</div>
+                            <div className="text-sm font-semibold text-ink-primary">
                               {g.distribution[pt] ?? 0}
                             </div>
                           </div>

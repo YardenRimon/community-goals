@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { useNavigate, useParams } from 'react-router-dom';
 import * as Tabs from '@radix-ui/react-tabs';
 import {
@@ -710,7 +711,7 @@ function EventManage() {
   if ((loading && user) || authLoading) {
     return (
       <Card>
-        <CardContent className="p-6 text-center text-sm text-[#475569]">
+        <CardContent className="p-6 text-center text-sm text-ink-secondary">
           טוען את מרכז ניהול האירוע...
         </CardContent>
       </Card>
@@ -882,6 +883,16 @@ function EventManage() {
 
   return (
     <div className="space-y-4">
+      <Breadcrumbs items={[
+        { label: eventRow.title },
+        { label: 'ניהול האירוע' },
+        { label: {
+          tables: 'שולחנות וקודי גישה',
+          participants: 'משתתפים והרשאות',
+          stage4: 'שלב 4 · איחוד יעדים בין שולחנות',
+          settings: 'הגדרות האירוע',
+        }[activeTab] },
+      ]} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="outline" size="sm" onClick={() => navigate('/')}>
@@ -889,8 +900,8 @@ function EventManage() {
             <span>חזרה</span>
           </Button>
           <div>
-            <div className="text-xs text-[#475569]">{orgName} • {eventRow.event_date}</div>
-            <h1 className="text-lg font-semibold text-[#0F172A]">{eventRow.title}</h1>
+            <div className="text-xs text-ink-secondary">{orgName} • {eventRow.event_date}</div>
+            <h1 className="text-lg font-semibold text-ink-primary">{eventRow.title}</h1>
           </div>
         </div>
 
@@ -935,19 +946,19 @@ function EventManage() {
         onValueChange={(v) => setActiveTab(v as typeof activeTab)}
         dir="rtl"
       >
-        <Tabs.List className="flex flex-wrap gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-1.5">
+        <Tabs.List className="flex flex-wrap gap-1.5 rounded-xl border border-border-subtle bg-surface p-1.5">
           {canManageEvent ? (
             <>
               <Tabs.Trigger
                 value="tables"
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
               >
                 <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>שולחנות וקודי גישה ({tables.length})</span>
               </Tabs.Trigger>
               <Tabs.Trigger
                 value="participants"
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
               >
                 <Users className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>משתתפים והרשאות ({participants.length})</span>
@@ -957,7 +968,7 @@ function EventManage() {
 
           <Tabs.Trigger
             value="stage4"
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
           >
             <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>שלב 4 – איחוד בין הקבוצות ({computedInterGoals.length})</span>
@@ -966,7 +977,7 @@ function EventManage() {
           {canManageEvent ? (
             <Tabs.Trigger
               value="settings"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
             >
               <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>הגדרות אירוע</span>
@@ -981,12 +992,12 @@ function EventManage() {
             <Card>
               <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div>
-                  <div className="text-sm font-semibold text-[#0F172A]">
-                    קישור וקוד לובי האירוע (למשתתפים ללא שולחן קבוע)
+                  <div className="text-sm font-semibold text-ink-primary">
+                    הצטרפות לאירוע ללא שיוך לשולחן
                   </div>
-                  <div className="text-xs text-[#475569]">
+                  <div className="text-xs text-ink-secondary">
                     קוד:{' '}
-                    <span dir="ltr" className="font-mono font-semibold text-[#0F172A]">
+                    <span dir="ltr" className="font-mono font-semibold text-ink-primary">
                       {eventRow.participant_lobby_code}
                     </span>
                   </div>
@@ -996,7 +1007,7 @@ function EventManage() {
                   variant="outline"
                   onClick={() =>
                     setShareModal({
-                      title: 'לובי האירוע – הצטרפות משתתפים',
+                      title: 'הצטרפות לאירוע והמתנה לשיבוץ',
                       subtitle: eventRow.title,
                       code: eventRow.participant_lobby_code,
                       joinUrl: buildJoinUrl({ token: eventRow.participant_lobby_token }),
@@ -1061,20 +1072,20 @@ function EventManage() {
                       ) : (
                         <div>
                           <div className="flex items-center gap-2">
-                            <h3 className="text-base font-semibold text-[#0F172A]">{table.name}</h3>
+                            <h3 className="text-base font-semibold text-ink-primary">{table.name}</h3>
                             <button
                               type="button"
                               onClick={() => {
                                 setEditingTableId(table.id);
                                 setEditingTableName(table.name);
                               }}
-                              className="text-[#475569] hover:text-[#1D4ED8]"
+                              className="text-ink-secondary hover:text-[#1D4ED8]"
                               aria-label="עריכת שם שולחן"
                             >
                               <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             </button>
                           </div>
-                          <div className="text-xs text-[#475569]">
+                          <div className="text-xs text-ink-secondary">
                             {tableMembers.length} משתתפים • {tableGoalsCount} יעדים אחודים •{' '}
                             {votersCount} הצביעו
                           </div>
@@ -1084,16 +1095,16 @@ function EventManage() {
                       <StatusBadge tone="primary">שלב {table.current_stage}</StatusBadge>
                     </div>
 
-                    <div className="text-xs text-[#475569]">
+                    <div className="text-xs text-ink-secondary">
                       מנחי שולחן:{' '}
-                      <span className="font-medium text-[#0F172A]">
+                      <span className="font-medium text-ink-primary">
                         {facilitators.length > 0
                           ? facilitators.map(getParticipantDisplayName).join(', ')
                           : 'טרם שויך מנחה'}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-3">
+                    <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
                       <Button
                         size="sm"
                         onClick={() => navigate(`/tables/${table.id}`)}
@@ -1167,14 +1178,14 @@ function EventManage() {
             </CardHeader>
             <CardContent className="space-y-2">
               {lobbyParticipants.length === 0 ? (
-                <p className="text-sm text-[#475569]">אין כרגע משתתפים הממתינים לשיבוץ.</p>
+                <p className="text-sm text-ink-secondary">אין כרגע משתתפים הממתינים לשיבוץ.</p>
               ) : (
                 lobbyParticipants.map((p) => (
                   <div
                     key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] px-3.5 py-2.5"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle px-3.5 py-2.5"
                   >
-                    <div className="text-sm font-medium text-[#0F172A]">
+                    <div className="text-sm font-medium text-ink-primary">
                       {getParticipantDisplayName(p)}
                     </div>
                     <select
@@ -1184,7 +1195,7 @@ function EventManage() {
                           void handleAssignParticipantTable(p.id, e.target.value);
                         }
                       }}
-                      className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 text-sm text-[#0F172A]"
+                      className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
                     >
                       <option value="">שבץ לשולחן...</option>
                       {tables.map((t) => (
@@ -1212,7 +1223,7 @@ function EventManage() {
                 <select
                   value={manualTableId}
                   onChange={(e) => setManualTableId(e.target.value)}
-                  className="h-10 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-sm text-[#0F172A]"
+                  className="h-10 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-ink-primary"
                 >
                   {tables.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -1245,15 +1256,15 @@ function EventManage() {
             </CardHeader>
             <CardContent className="space-y-2">
               {seatedParticipants.length === 0 ? (
-                <p className="text-sm text-[#475569]">עדיין לא הצטרפו משתתפים לשולחנות.</p>
+                <p className="text-sm text-ink-secondary">עדיין לא הצטרפו משתתפים לשולחנות.</p>
               ) : (
                 seatedParticipants.map((p) => (
                   <div
                     key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] px-3.5 py-2.5"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle px-3.5 py-2.5"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium text-[#0F172A]">
+                      <span className="text-sm font-medium text-ink-primary">
                         {getParticipantDisplayName(p)}
                       </span>
                       <StatusBadge tone={p.table_role === 'facilitator' ? 'primary' : 'neutral'}>
@@ -1294,7 +1305,7 @@ function EventManage() {
                         onChange={(e) => {
                           void handleAssignParticipantTable(p.id, e.target.value);
                         }}
-                        className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 text-sm text-[#0F172A]"
+                        className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
                       >
                         {tables.map((t) => (
                           <option key={t.id} value={t.id}>
@@ -1370,20 +1381,20 @@ function EventManage() {
 
               <div className="space-y-2">
                 {managers.length === 0 ? (
-                  <p className="text-sm text-[#475569]">טרם הוגדרו מנהלי אירוע נוספים.</p>
+                  <p className="text-sm text-ink-secondary">טרם הוגדרו מנהלי אירוע נוספים.</p>
                 ) : (
                   managers.map((m) => {
                     const prof = m.user_id ? profilesById[m.user_id] : undefined;
                     return (
                       <div
                         key={m.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] px-3.5 py-2.5"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle px-3.5 py-2.5"
                       >
                         <div>
-                          <div className="text-sm font-medium text-[#0F172A]">
+                          <div className="text-sm font-medium text-ink-primary">
                             {prof?.display_name_he ?? m.invited_email ?? 'מנהל אירוע'}
                           </div>
-                          <div className="text-xs text-[#475569]" dir="ltr">
+                          <div className="text-xs text-ink-secondary" dir="ltr">
                             {prof?.email ?? m.invited_email}
                           </div>
                         </div>
@@ -1432,7 +1443,7 @@ function EventManage() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {stage4ProposalGoals.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-[#E2E8F0] p-4 text-center text-sm text-[#475569]">
+                    <p className="rounded-xl border border-dashed border-border-subtle p-4 text-center text-sm text-ink-secondary">
                       בחר יעדים מהמאגר למטה כדי לפתוח איחוד בין-קבוצתי.
                     </p>
                   ) : (
@@ -1447,7 +1458,7 @@ function EventManage() {
                             <div className="flex items-center justify-between text-xs text-[#1D4ED8] font-medium">
                               <span>{tbl?.name ?? 'שולחן'}</span>
                             </div>
-                            <p className="text-[15px] font-medium text-[#0F172A]">{g.title}</p>
+                            <p className="text-[15px] font-medium text-ink-primary">{g.title}</p>
                             <div className="flex flex-wrap items-center gap-2">
                               <Button
                                 size="sm"
@@ -1474,8 +1485,8 @@ function EventManage() {
                     </div>
                   )}
 
-                  <form onSubmit={handleSaveStage4UnifiedGoal} className="space-y-2.5 border-t border-[#E2E8F0] pt-3">
-                    <label className="block text-sm font-medium text-[#0F172A]">
+                  <form onSubmit={handleSaveStage4UnifiedGoal} className="space-y-2.5 border-t border-border-subtle pt-3">
+                    <label className="block text-sm font-medium text-ink-primary">
                       כותרת היעד האחוד הסופי
                     </label>
                     <Textarea
@@ -1513,7 +1524,7 @@ function EventManage() {
                     <select
                       value={stage4TableFilter}
                       onChange={(e) => setStage4TableFilter(e.target.value)}
-                      className="h-10 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-sm text-[#0F172A]"
+                      className="h-10 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-ink-primary"
                     >
                       <option value="all">כל השולחנות</option>
                       {tables.map((t) => (
@@ -1526,7 +1537,7 @@ function EventManage() {
                 </CardHeader>
                 <CardContent className="space-y-2 max-h-[420px] overflow-y-auto">
                   {stage4UnassignedGoals.length === 0 ? (
-                    <p className="text-sm text-[#475569]">
+                    <p className="text-sm text-ink-secondary">
                       אין יעדים ממתינים במאגר (או סיימתם לאחד את כולם).
                     </p>
                   ) : (
@@ -1535,15 +1546,15 @@ function EventManage() {
                       return (
                         <div
                           key={g.id}
-                          className="rounded-xl border border-[#E2E8F0] p-3 space-y-2"
+                          className="rounded-xl border border-border-subtle p-3 space-y-2"
                         >
-                          <div className="flex items-center justify-between text-xs text-[#475569]">
+                          <div className="flex items-center justify-between text-xs text-ink-secondary">
                             <span className="font-medium text-[#1D4ED8]">{info?.tableName}</span>
                             <span>
                               {info?.pointsEarned ?? 0} נק׳ • {info?.votersCount ?? 0} מצביעים
                             </span>
                           </div>
-                          <p className="text-[15px] font-medium text-[#0F172A]">{g.title}</p>
+                          <p className="text-[15px] font-medium text-ink-primary">{g.title}</p>
                           <div className="flex flex-wrap items-center gap-2">
                             <Button
                               size="sm"
@@ -1566,7 +1577,7 @@ function EventManage() {
                                     );
                                   }
                                 }}
-                                className="h-9 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2 text-xs text-[#0F172A]"
+                                className="h-9 rounded-lg border border-border-subtle bg-surface px-2 text-xs text-ink-primary"
                               >
                                 <option value="">העבר ליעד אחוד קיים...</option>
                                 {computedInterGoals.map((ig) => (
@@ -1622,7 +1633,7 @@ function EventManage() {
                       >
                         <div className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="text-xs text-[#475569]">
+                            <div className="text-xs text-ink-secondary">
                               סך נקודות גולמי: {ig.rawPointsSum} • מצביעים: {ig.rawVotersSum} •
                               מציעים: {ig.allAuthors.join(', ') || 'ללא'}
                             </div>
@@ -1689,21 +1700,21 @@ function EventManage() {
                           )}
 
                           <div className="space-y-2">
-                            <div className="text-xs font-medium text-[#0F172A]">
+                            <div className="text-xs font-medium text-ink-primary">
                               יעדי השולחנות שמרכיבים יעד זה:
                             </div>
                             {ig.constituents.map((c) => (
                               <div
                                 key={c.id}
-                                className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-2.5 space-y-2"
+                                className="rounded-lg border border-border-subtle bg-surface p-2.5 space-y-2"
                               >
-                                <div className="flex items-center justify-between text-xs text-[#475569]">
+                                <div className="flex items-center justify-between text-xs text-ink-secondary">
                                   <span className="font-medium text-[#1D4ED8]">{c.tableName}</span>
                                   <span>
                                     {c.pointsEarned} נק׳ • {c.votersCount} מצביעים
                                   </span>
                                 </div>
-                                <div className="text-sm text-[#0F172A]">{c.title}</div>
+                                <div className="text-sm text-ink-primary">{c.title}</div>
                                 <div className="flex flex-wrap items-center gap-2">
                                   <Button
                                     size="sm"
@@ -1727,7 +1738,7 @@ function EventManage() {
                                           );
                                         }
                                       }}
-                                      className="h-8 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2 text-xs text-[#0F172A]"
+                                      className="h-8 rounded-lg border border-border-subtle bg-surface px-2 text-xs text-ink-primary"
                                     >
                                       <option value="">העבר ליעד אחוד אחר...</option>
                                       {computedInterGoals
@@ -1759,8 +1770,7 @@ function EventManage() {
             <CardHeader>
               <CardTitle>הגדרות האירוע ושליטה בסטטוס</CardTitle>
               <CardDescription>
-                שינוי סטטוס ל-&quot;נעול במאגר&quot; סוגר הצטרפות חדשה ומאפשר למשתתפים לצפות בתוצאות
-                הסופיות של האירוע.
+                בסיום האירוע בחר ״האירוע הסתיים · פרסום תוצאות״ ושמור. ההצטרפות תיסגר והמשתתפים יוכלו לראות את התוצאות הסופיות.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1783,7 +1793,7 @@ function EventManage() {
                       required
                     />
                     {eventDateLocked ? (
-                      <p className="text-[13px] text-slate-600">תאריך של אירוע שעבר או ננעל נשמר במאגר.</p>
+                      <p className="text-[13px] text-slate-600">אפשר לשנות תאריך רק באירוע שעוד לא התקיים ושהתוצאות שלו טרם פורסמו.</p>
                     ) : null}
                   </div>
 
@@ -1797,7 +1807,7 @@ function EventManage() {
                       >
                         <option value="draft">טיוטה</option>
                         <option value="active">פעיל</option>
-                        <option value="locked">נעול במאגר</option>
+                        <option value="locked">האירוע הסתיים · פרסום תוצאות</option>
                       </select>
                     </label>
                     <Input
@@ -1847,7 +1857,7 @@ function EventManage() {
                         onChange={(e) => changeSetting('allow_participant_table_switch', e.target.checked)}
                         className="size-5 shrink-0 accent-action-primary"
                       />
-                      <span>בחירה עצמאית של שולחן בלובי</span>
+                      <span>משתתפים בהמתנה יכולים לבחור שולחן</span>
                     </label>
                   </div>
                 </fieldset>
@@ -1861,7 +1871,7 @@ function EventManage() {
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit" loading={savingSettings} disabled={!settingsBaseline}>
                     <Check className="size-4" aria-hidden="true" />
-                    שמירת הגדרות
+                    {settingsDraft.status === 'locked' && eventRow.status !== 'locked' ? 'סיום האירוע ופרסום תוצאות' : 'שמירת הגדרות'}
                   </Button>
                   {settingsBaseline ? (
                     <Button variant="outline" disabled={savingSettings} onClick={() => {

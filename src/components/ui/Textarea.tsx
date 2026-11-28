@@ -17,7 +17,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className="flex flex-col gap-1.5">
         {label ? (
-          <label htmlFor={textareaId} className="text-sm font-medium text-[#0F172A]">
+          <label htmlFor={textareaId} className="text-sm font-medium text-ink-primary">
             {label}
           </label>
         ) : null}
@@ -28,17 +28,17 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={[error ? undefined : hintId, errorId].filter(Boolean).join(' ') || undefined}
           className={cn(
-            'w-full rounded-lg border bg-surface px-3 py-2.5 text-[16px] leading-relaxed text-[#0F172A]',
-            'placeholder:text-[#475569]/70 transition-colors',
+            'w-full rounded-lg border bg-surface px-3 py-2.5 text-[16px] leading-relaxed text-ink-primary',
+            'placeholder:text-ink-secondary/70 transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1',
-            error ? 'border-[#DC2626]' : 'border-slate-400 focus-visible:border-[#1D4ED8]',
-            'disabled:cursor-not-allowed disabled:bg-[#F8FAFC] disabled:opacity-60',
+            error ? 'border-[#DC2626]' : 'border-border-control focus-visible:border-[#1D4ED8]',
+            'disabled:cursor-not-allowed disabled:bg-page disabled:opacity-60',
             className,
           )}
           {...props}
         />
         {hint && !error ? (
-          <span id={hintId} className="text-xs text-[#475569]">
+          <span id={hintId} className="text-xs text-ink-secondary">
             {hint}
           </span>
         ) : null}

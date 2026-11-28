@@ -19,18 +19,18 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
     (profile?.system_role === 'super_admin' ? 'מנהל מערכת' : undefined);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
-      <header className="border-b border-[#E2E8F0] bg-[#FFFFFF] print:hidden">
+    <div className="min-h-screen bg-page text-ink-primary">
+      <header className="border-b border-blue-950 bg-[#172B4D] text-white print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5 text-[#0F172A] hover:opacity-90">
+          <Link to="/" className="flex items-center gap-2.5 text-white hover:opacity-90">
             <img src={`${import.meta.env.BASE_URL}brand/mark.svg`} alt="" width={36} height={36} />
-            <span className="text-base font-semibold text-ink-primary">יעדים קהילתיים</span>
+            <span className="text-base font-semibold text-white">יעדים קהילתיים</span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
             {user && profile ? (
               <div className="flex items-center flex-wrap gap-2">
-                <div className="text-sm font-medium text-[#0F172A]">
+                <div className="break-words text-sm font-medium text-white">
                   {profile.display_name_he}
                 </div>
                 {roleBadgeLabel ? (
@@ -46,7 +46,7 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
                   </StatusBadge>
                 ) : null}
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={() => {
                     void signOut();

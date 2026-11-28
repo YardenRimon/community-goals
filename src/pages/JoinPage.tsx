@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, QrCode, UserCheck } from 'lucide-react';
 import { AuthCard } from '@/components/auth/AuthCard';
@@ -140,7 +141,7 @@ export function JoinPage() {
   if (loadingPreview || authLoading) {
     return (
       <Card className="mx-auto max-w-md">
-        <CardContent className="p-6 text-center text-sm text-[#475569]">
+        <CardContent className="p-6 text-center text-sm text-ink-secondary">
           מאמת פרטי הצטרפות לאירוע...
         </CardContent>
       </Card>
@@ -172,6 +173,11 @@ export function JoinPage() {
 
   return (
     <div className="mx-auto max-w-md space-y-4">
+      <Breadcrumbs items={[
+        { label: preview.event_title },
+        ...(preview.table_name ? [{ label: preview.table_name }] : []),
+        { label: 'הצטרפות' },
+      ]} />
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
@@ -183,8 +189,8 @@ export function JoinPage() {
           </div>
           <CardDescription>
             {preview.table_name
-              ? `שיוך ישיר אל: ${preview.table_name}`
-              : 'הצטרפות למרחב האירוע'}
+              ? `השולחן שלך: ${preview.table_name}`
+              : 'הצטרפות לאירוע'}
           </CardDescription>
         </CardHeader>
         {user && profile?.name_confirmed ? (
@@ -194,7 +200,7 @@ export function JoinPage() {
                 {joinError}
               </div>
             ) : (
-              <p className="text-sm text-[#475569]">
+              <p className="text-sm text-ink-secondary">
                 משייך את {profile.display_name_he} ומעביר אותך כעת...
               </p>
             )}
@@ -215,14 +221,14 @@ export function JoinPage() {
       {!user ? (
         <div className="space-y-3">
           {quickJoinAllowed ? (
-            <div className="grid grid-cols-2 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-1">
+            <div className="grid grid-cols-2 rounded-xl border border-border-subtle bg-surface p-1">
               <button
                 type="button"
                 onClick={() => setAuthTab('quick')}
                 className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
                   authTab === 'quick'
                     ? 'bg-[#1D4ED8] text-[#FFFFFF]'
-                    : 'text-[#475569] hover:text-[#0F172A]'
+                    : 'text-ink-secondary hover:text-ink-primary'
                 }`}
               >
                 כניסה מהירה עם שם
@@ -233,7 +239,7 @@ export function JoinPage() {
                 className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
                   authTab === 'account'
                     ? 'bg-[#1D4ED8] text-[#FFFFFF]'
-                    : 'text-[#475569] hover:text-[#0F172A]'
+                    : 'text-ink-secondary hover:text-ink-primary'
                 }`}
               >
                 {providers.google ? 'אימייל / Google' : 'התחברות במייל'}

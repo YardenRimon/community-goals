@@ -15,11 +15,11 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary:
     'bg-action-primary text-white border border-transparent hover:bg-action-primary-hover active:bg-[#1E3A8A]',
   secondary:
-    'bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] hover:bg-[#E2E8F0]/70',
+    'bg-panel text-ink-primary border border-border-subtle hover:bg-[#E2E8F0]/70',
   outline:
-    'bg-[#FFFFFF] text-[#0F172A] border border-[#E2E8F0] hover:bg-[#F8FAFC] hover:border-[#CBD5E1]',
+    'bg-surface text-ink-primary border border-border-control hover:bg-page hover:border-[#CBD5E1]',
   ghost:
-    'bg-transparent text-[#475569] border border-transparent hover:bg-[#F1F5F9] hover:text-[#0F172A]',
+    'bg-transparent text-ink-secondary border border-transparent hover:bg-panel hover:text-ink-primary',
   danger:
     'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] hover:bg-[#FEE2E2]',
 };

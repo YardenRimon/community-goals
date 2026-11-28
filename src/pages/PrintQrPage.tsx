@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { ArrowRight, Printer } from 'lucide-react';
@@ -35,7 +36,7 @@ export function PrintQrPage() {
   }, [eventId]);
 
   if (loading) {
-    return <div className="p-6 text-center text-sm text-[#475569]">טוען דף QR להדפסה...</div>;
+    return <div className="p-6 text-center text-sm text-ink-secondary">טוען דף QR להדפסה...</div>;
   }
 
   if (!eventRow?.manager_join_code) {
@@ -44,6 +45,10 @@ export function PrintQrPage() {
 
   return (
     <div className="space-y-6">
+      <Breadcrumbs items={[
+        { label: eventRow.title, to: `/events/${eventRow.id}/manage` },
+        { label: 'הדפסת קודי הצטרפות' },
+      ]} />
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Button variant="outline" size="sm" onClick={() => navigate(`/events/${eventRow.id}/manage`)}>
           <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -60,20 +65,20 @@ export function PrintQrPage() {
         {tables.map((table) => {
           const url = buildJoinUrl({ token: table.participant_join_token });
           return (
-            <Card key={table.id} className="break-inside-avoid border-2 border-[#E2E8F0]">
+            <Card key={table.id} className="break-inside-avoid border-2 border-border-subtle">
               <CardContent className="flex flex-col items-center space-y-3 p-6 text-center">
                 <StatusBadge tone="primary">משתתפי השולחן</StatusBadge>
-                <div className="text-sm text-[#475569]">{eventRow.title}</div>
-                <h2 className="text-2xl font-semibold text-[#0F172A]">{table.name}</h2>
-                <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3">
+                <div className="text-sm text-ink-secondary">{eventRow.title}</div>
+                <h2 className="text-2xl font-semibold text-ink-primary">{table.name}</h2>
+                <div className="rounded-xl border border-border-subtle bg-surface p-3">
                   <QRCodeSVG value={url} size={170} includeMargin />
                 </div>
-                <div className="text-sm text-[#475569]">
+                <div className="text-sm text-ink-secondary">
                   סרקו להצטרפות מהטלפון או הזינו קוד:
                 </div>
                 <div
                   dir="ltr"
-                  className="rounded-lg bg-[#F1F5F9] px-4 py-1.5 font-mono text-xl font-semibold tracking-wider text-[#0F172A]"
+                  className="rounded-lg bg-panel px-4 py-1.5 font-mono text-xl font-semibold tracking-wider text-ink-primary"
                 >
                   {table.participant_join_code}
                 </div>
@@ -86,31 +91,31 @@ export function PrintQrPage() {
       {/* דף מרוכז למנחי שולחנות וללובי אירוע */}
       <Card className="break-before-page border-2 border-[#BFDBFE]">
         <CardContent className="space-y-4 p-6">
-          <div className="border-b border-[#E2E8F0] pb-3">
-            <h2 className="text-lg font-semibold text-[#0F172A]">
-              ריכוז קודים וקישורי גישה למנחים וללובי – {eventRow.title}
+          <div className="border-b border-border-subtle pb-3">
+            <h2 className="text-lg font-semibold text-ink-primary">
+              קודי הצטרפות לאירוע ולמנחים – {eventRow.title}
             </h2>
-            <p className="text-sm text-[#475569]">דף עזר למוביל האירוע ולמנחי השולחנות בלבד.</p>
+            <p className="text-sm text-ink-secondary">דף עזר למוביל האירוע ולמנחי השולחנות בלבד.</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-[#E2E8F0] p-4 space-y-2">
-              <div className="font-semibold text-[#0F172A]">לובי אירוע (כללי ללא שולחן)</div>
+            <div className="rounded-xl border border-border-subtle p-4 space-y-2">
+              <div className="font-semibold text-ink-primary">הצטרפות לאירוע ללא שיוך לשולחן</div>
               <div className="flex items-center gap-3">
                 <QRCodeSVG
                   value={buildJoinUrl({ token: eventRow.participant_lobby_token })}
                   size={84}
                 />
                 <div className="space-y-1">
-                  <div className="text-xs text-[#475569]">קוד לובי למשתתפים:</div>
-                  <div dir="ltr" className="font-mono text-base font-semibold text-[#0F172A]">
+                  <div className="text-xs text-ink-secondary">קוד הצטרפות למשתתפים:</div>
+                  <div dir="ltr" className="font-mono text-base font-semibold text-ink-primary">
                     {eventRow.participant_lobby_code}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E2E8F0] p-4 space-y-2">
+            <div className="rounded-xl border border-border-subtle p-4 space-y-2">
               <div className="font-semibold text-[#1D4ED8]">הצטרפות מנהל אירוע (שלב 4 ופתיחת שולחנות)</div>
               <div className="flex items-center gap-3">
                 <QRCodeSVG
@@ -118,7 +123,7 @@ export function PrintQrPage() {
                   size={84}
                 />
                 <div className="space-y-1">
-                  <div className="text-xs text-[#475569]">קוד מנהל אירוע:</div>
+                  <div className="text-xs text-ink-secondary">קוד מנהל אירוע:</div>
                   <div dir="ltr" className="font-mono text-base font-semibold text-[#1D4ED8]">
                     {eventRow.manager_join_code}
                   </div>
@@ -131,15 +136,15 @@ export function PrintQrPage() {
             {tables.map((table) => (
               <div
                 key={`fac-${table.id}`}
-                className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] p-3"
+                className="flex items-center gap-3 rounded-xl border border-border-subtle p-3"
               >
                 <QRCodeSVG
                   value={buildJoinUrl({ token: table.facilitator_join_token })}
                   size={72}
                 />
                 <div className="space-y-0.5">
-                  <div className="text-sm font-semibold text-[#0F172A]">מנחה {table.name}</div>
-                  <div className="text-xs text-[#475569]">קוד מנחה:</div>
+                  <div className="text-sm font-semibold text-ink-primary">מנחה {table.name}</div>
+                  <div className="text-xs text-ink-secondary">קוד מנחה:</div>
                   <div dir="ltr" className="font-mono text-sm font-semibold text-[#1D4ED8]">
                     {table.facilitator_join_code}
                   </div>
