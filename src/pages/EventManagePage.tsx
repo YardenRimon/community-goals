@@ -102,6 +102,7 @@ export function EventManagePage() {
   // Participants & Managers
   const [manualTableId, setManualTableId] = React.useState('');
   const [manualName, setManualName] = React.useState('');
+  const [editingManualParticipant, setEditingManualParticipant] = React.useState<{ id: string; name: string } | null>(null);
   const [inviteManagerEmail, setInviteManagerEmail] = React.useState('');
 
   // Stage 4 Merge
@@ -334,11 +335,36 @@ export function EventManagePage() {
 
   async function handleSaveTableRename(tableId: string) {
     if (!supabase || !editingTableName.trim()) return;
-    await supabase
+    const { error } = await supabase
       .from('event_tables')
       .update({ name: editingTableName.trim() })
       .eq('id', tableId);
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
     setEditingTableId(null);
+    await loadAll();
+  }
+
+  async function handleSaveManualParticipantName(event: React.FormEvent) {
+    event.preventDefault();
+    const name = editingManualParticipant?.name.trim();
+    if (!supabase || !eventId || !editingManualParticipant || !name) return;
+    const { error } = await supabase
+      .from('event_participants')
+      .update({ manual_display_name: name })
+      .eq('event_id', eventId)
+      .eq('id', editingManualParticipant.id)
+      .is('user_id', null)
+      .select('id')
+      .single();
+    if (error) {
+      setErrorMsg(error.message);
+      return;
+    }
+    setEditingManualParticipant(null);
+    showToast('שם המשתתף עודכן');
     await loadAll();
   }
 
@@ -1146,7 +1172,33 @@ export function EventManagePage() {
                         {p.table_role === 'facilitator' ? 'מנחה שולחן' : 'משתתף'}
                       </StatusBadge>
                       {p.user_id === null ? <StatusBadge tone="warning">ללא טלפון</StatusBadge> : null}
+                      {p.user_id === null && editingManualParticipant?.id !== p.id ? (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`עריכת השם של ${getParticipantDisplayName(p)}`}
+                          onClick={() => setEditingManualParticipant({ id: p.id, name: p.manual_display_name ?? '' })}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      ) : null}
                     </div>
+
+                    {editingManualParticipant?.id === p.id ? (
+                      <form onSubmit={handleSaveManualParticipantName} className="flex flex-wrap items-end gap-2">
+                        <Input
+                          label="שם המשתתף ללא טלפון"
+                          value={editingManualParticipant.name}
+                          onChange={(e) => setEditingManualParticipant({ id: p.id, name: e.target.value })}
+                        />
+                        <Button type="submit" size="sm" disabled={!editingManualParticipant.name.trim()}>
+                          שמור
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" onClick={() => setEditingManualParticipant(null)}>
+                          ביטול
+                        </Button>
+                      </form>
+                    ) : null}
 
                     <div className="flex flex-wrap items-center gap-2">
                       <select
