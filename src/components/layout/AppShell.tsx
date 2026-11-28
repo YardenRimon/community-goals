@@ -70,6 +70,12 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
         ) : null}
         {children}
       </main>
+      <footer className="mx-auto max-w-5xl px-4 pb-5 text-sm text-ink-secondary print:hidden sm:px-6">
+        <nav aria-label="פרטי השירות" className="flex flex-wrap gap-x-5 gap-y-2">
+          <a className="underline" href={`${import.meta.env.BASE_URL}privacy/`}>מדיניות פרטיות</a>
+          <a className="underline" href={`${import.meta.env.BASE_URL}terms/`}>תנאי שימוש</a>
+        </nav>
+      </footer>
     </div>
   );
 }
