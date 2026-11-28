@@ -1,13 +1,6 @@
 import * as React from 'react';
 import { Link } from 'react-router-dom';
-import {
-  AlertCircle,
-  CheckCircle2,
-  Compass,
-  Database,
-  LogOut,
-  ShieldCheck,
-} from 'lucide-react';
+import { AlertCircle, LogOut, ShieldCheck } from 'lucide-react';
 import { Button, StatusBadge } from '@/components/ui';
 import { useAuth } from '@/lib/authContext';
 import type { SupabaseConnectionResult } from '@/lib/supabase';
@@ -21,47 +14,6 @@ export interface AppShellProps {
 export function AppShell({ connection, activeRoleLabel, children }: AppShellProps) {
   const { user, profile, signOut } = useAuth();
 
-  const statusBadge = (() => {
-    if (connection.status === 'connected') {
-      return (
-        <StatusBadge
-          tone="success"
-          icon={<CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
-        >
-          מחובר
-        </StatusBadge>
-      );
-    }
-
-    if (
-      connection.status === 'schema_missing' ||
-      connection.status === 'migration_0002_needed' ||
-      connection.status === 'error'
-    ) {
-      return (
-        <StatusBadge
-          tone="warning"
-          icon={<AlertCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
-        >
-          {connection.status === 'migration_0002_needed'
-            ? 'נדרש עדכון SQL'
-            : connection.status === 'schema_missing'
-              ? 'נדרשת הרצת SQL'
-              : 'שגיאת חיבור'}
-        </StatusBadge>
-      );
-    }
-
-    return (
-      <StatusBadge
-        tone="neutral"
-        icon={<Database className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
-      >
-        ממתין להגדרה
-      </StatusBadge>
-    );
-  })();
-
   const roleBadgeLabel =
     activeRoleLabel ??
     (profile?.system_role === 'super_admin' ? 'מנהל מערכת' : undefined);
@@ -71,22 +23,13 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
       <header className="border-b border-[#E2E8F0] bg-[#FFFFFF] print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link to="/" className="flex items-center gap-2.5 text-[#0F172A] hover:opacity-90">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8]">
-              <Compass className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-            </div>
-            <div>
-              <div className="text-base font-semibold leading-tight text-[#0F172A]">
-                יעדים קהילתיים
-              </div>
-              <div className="text-xs text-[#475569]">מרכז התהליכים והאירועים</div>
-            </div>
+            <img src={`${import.meta.env.BASE_URL}brand/mark.svg`} alt="" width={36} height={36} />
+            <span className="text-base font-semibold text-ink-primary">יעדים קהילתיים</span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
-            {statusBadge}
-
             {user && profile ? (
-              <div className="flex items-center gap-2 border-r border-[#E2E8F0] pr-2.5">
+              <div className="flex items-center flex-wrap gap-2">
                 <div className="text-sm font-medium text-[#0F172A]">
                   {profile.display_name_he}
                 </div>
@@ -118,7 +61,15 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
+        {connection.status !== 'connected' ? (
+          <div role="status" className="mb-4 flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            <AlertCircle className="size-5 shrink-0" aria-hidden="true" />
+            יש קושי להתחבר למערכת כרגע. אפשר לרענן את העמוד ולנסות שוב.
+          </div>
+        ) : null}
+        {children}
+      </main>
     </div>
   );
 }

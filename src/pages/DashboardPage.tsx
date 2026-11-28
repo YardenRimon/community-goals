@@ -359,15 +359,7 @@ export function DashboardPage({
 
   if (!user) {
     return (
-      <div className="space-y-5 py-4">
-        <div className="mx-auto max-w-md text-center space-y-1.5">
-          <h1 className="text-xl font-semibold text-[#0F172A]">
-            מערכת בחירה ואיחוד יעדים קהילתיים
-          </h1>
-          <p className="text-sm text-[#475569]">
-            התחבר כדי לנהל אירועים, להנחות שולחן עבודה או להצטרף להצבעה בקבוצה.
-          </p>
-        </div>
+      <div className="py-5 sm:py-10">
         <AuthCard />
       </div>
     );

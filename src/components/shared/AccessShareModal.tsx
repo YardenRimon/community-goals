@@ -1,7 +1,8 @@
 import * as React from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, QrCode, X } from 'lucide-react';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, StatusBadge } from '@/components/ui';
+import { Copy, X } from 'lucide-react';
+import { Button, Input, StatusBadge } from '@/components/ui';
 
 export interface AccessShareModalProps {
   open: boolean;
@@ -13,109 +14,73 @@ export interface AccessShareModalProps {
   roleLabel: string;
 }
 
-export function AccessShareModal({
-  open,
-  onClose,
-  title,
-  subtitle,
-  code,
-  joinUrl,
-  roleLabel,
-}: AccessShareModalProps) {
-  const [copiedKey, setCopiedKey] = React.useState<'code' | 'url' | null>(null);
+export function AccessShareModal({ open, onClose, title, subtitle, code, joinUrl, roleLabel }: AccessShareModalProps) {
+  const [message, setMessage] = React.useState('');
+  const codeRef = React.useRef<HTMLInputElement>(null);
+  const urlRef = React.useRef<HTMLInputElement>(null);
+  const triggerRef = React.useRef<HTMLElement | null>(null);
 
-  if (!open) return null;
+  React.useEffect(() => setMessage(''), [open, code, joinUrl]);
 
-  async function copyValue(value: string, key: 'code' | 'url') {
-    await navigator.clipboard.writeText(value);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 2000);
+  async function copyValue(field: HTMLInputElement | null) {
+    if (!field) return;
+    try {
+      await navigator.clipboard.writeText(field.value);
+      setMessage(field === codeRef.current ? 'הקוד הועתק.' : 'הקישור הועתק.');
+    } catch {
+      field.focus();
+      field.select();
+      setMessage('אפשר להעתיק ידנית את הטקסט המסומן.');
+    }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4">
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="flex flex-row items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
-              <CardTitle>{title}</CardTitle>
-            </div>
-            <CardDescription>{subtitle}</CardDescription>
-          </div>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="סגור חלון">
-            <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex justify-center">
-            <StatusBadge tone="primary">{roleLabel}</StatusBadge>
-          </div>
-
-          <div className="flex justify-center rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4">
-            <QRCodeSVG value={joinUrl} size={200} includeMargin />
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-[#475569]">קוד גישה קצר להקלדה:</div>
-            <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
-              <span dir="ltr" className="font-mono text-lg font-semibold tracking-wider text-[#0F172A]">
-                {code}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  void copyValue(code, 'code');
-                }}
-              >
-                {copiedKey === 'code' ? (
-                  <>
-                    <Check className="h-4 w-4 text-[#15803D]" strokeWidth={1.75} aria-hidden="true" />
-                    <span>הועתק</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>העתק קוד</span>
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-[#475569]">קישור ישיר להפצה:</div>
-            <div className="flex items-center gap-2">
-              <div
-                dir="ltr"
-                className="flex-1 truncate rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#475569]"
-              >
-                {joinUrl}
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/45 p-4 print:hidden">
+          <Dialog.Content
+            className="mx-auto my-3 w-full max-w-md space-y-4 rounded-xl bg-surface p-4 shadow-xl sm:my-10 sm:p-5"
+            onOpenAutoFocus={() => {
+              triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            }}
+            onCloseAutoFocus={(event) => {
+              if (!triggerRef.current?.isConnected) return;
+              event.preventDefault();
+              triggerRef.current.focus();
+            }}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>
+                <Dialog.Description className="text-sm text-ink-secondary">{subtitle}</Dialog.Description>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  void copyValue(joinUrl, 'url');
-                }}
-              >
-                {copiedKey === 'url' ? (
-                  <>
-                    <Check className="h-4 w-4 text-[#15803D]" strokeWidth={1.75} aria-hidden="true" />
-                    <span>הועתק</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>העתק קישור</span>
-                  </>
-                )}
+              <Dialog.Close asChild>
+                <Button variant="ghost" size="icon" aria-label="סגירת חלון"><X className="size-5" /></Button>
+              </Dialog.Close>
+            </div>
+
+            <StatusBadge tone="primary">{roleLabel}</StatusBadge>
+            {joinUrl ? (
+              <div className="flex justify-center rounded-lg border border-border-subtle bg-white p-2">
+                <QRCodeSVG value={joinUrl} size={192} includeMargin title="קוד QR להצטרפות" />
+              </div>
+            ) : null}
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+              <Input ref={codeRef} label="קוד גישה" readOnly dir="ltr" value={code} className="font-mono" />
+              <Button variant="outline" onClick={() => void copyValue(codeRef.current)}>
+                <Copy className="size-4" aria-hidden="true" /> העתקת קוד
               </Button>
             </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+              <Input ref={urlRef} label="קישור להצטרפות" readOnly dir="ltr" value={joinUrl} />
+              <Button variant="outline" onClick={() => void copyValue(urlRef.current)}>
+                <Copy className="size-4" aria-hidden="true" /> העתקת קישור
+              </Button>
+            </div>
+            {message ? <p role="status" className="text-sm text-ink-secondary">{message}</p> : null}
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

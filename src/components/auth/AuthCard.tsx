@@ -1,16 +1,10 @@
 import * as React from 'react';
-import * as Tabs from '@radix-ui/react-tabs';
-import { KeyRound, LogIn, Mail, UserPlus } from 'lucide-react';
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  Input,
-} from '@/components/ui';
+import { ArrowRight, Mail } from 'lucide-react';
+import { Button, Card, CardContent, Input } from '@/components/ui';
 import { useAuth } from '@/lib/authContext';
+
+const OTP_LENGTH = 8;
+const RESEND_WAIT_MS = 60_000;
 
 export interface AuthCardProps {
   title?: string;
@@ -20,308 +14,201 @@ export interface AuthCardProps {
 }
 
 export function AuthCard({
-  title = 'כניסה למערכת',
-  description = 'התחבר כדי להצטרף לאירוע, לשולחן העבודה או לניהול המערכת.',
+  title = 'כניסה ליעדים קהילתיים',
+  description,
   redirectHash,
   onSuccess,
 }: AuthCardProps) {
-  const {
-    providers,
-    signInWithPassword,
-    signUpWithPassword,
-    sendEmailOtp,
-    verifyEmailOtp,
-    signInWithGoogle,
-  } = useAuth();
-
-  const [mode, setMode] = React.useState<'password' | 'otp'>(redirectHash ? 'otp' : 'password');
-  const [isSignUp, setIsSignUp] = React.useState(false);
-  const [displayNameHe, setDisplayNameHe] = React.useState('');
+  const { providers, signInWithPassword, signUpWithPassword, sendEmailOtp, verifyEmailOtp, signInWithGoogle } = useAuth();
+  const [mode, setMode] = React.useState<'email' | 'code' | 'password' | 'signup'>('email');
+  const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const [otpCode, setOtpCode] = React.useState('');
-  const [otpSent, setOtpSent] = React.useState(false);
+  const [code, setCode] = React.useState('');
   const [busy, setBusy] = React.useState(false);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-  const [infoMsg, setInfoMsg] = React.useState<string | null>(null);
-  const otpInputId = React.useId();
+  const [error, setError] = React.useState<string | null>(null);
+  const [status, setStatus] = React.useState<string | null>(null);
+  const [resendAt, setResendAt] = React.useState(0);
+  const [remaining, setRemaining] = React.useState(0);
+  const codeRef = React.useRef<HTMLInputElement>(null);
+  const emailRef = React.useRef<HTMLInputElement>(null);
 
-  async function handlePasswordSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    setErrorMsg(null);
-    setInfoMsg(null);
-    if (!email.trim() || !password) {
-      setErrorMsg('יש למלא כתובת אימייל וסיסמה.');
-      return;
-    }
-    if (isSignUp && displayNameHe.trim().length < 2) {
-      setErrorMsg('יש למלא שם מלא בעברית (לפחות 2 תווים).');
-      return;
-    }
+  React.useEffect(() => {
+    if (mode === 'code') codeRef.current?.focus();
+  }, [mode]);
 
+  React.useEffect(() => {
+    if (!resendAt) return;
+    function tick() {
+      setRemaining(Math.max(0, Math.ceil((resendAt - Date.now()) / 1000)));
+    }
+    tick();
+    const timer = setInterval(tick, 1_000);
+    return () => clearInterval(timer);
+  }, [resendAt]);
+
+  function changeMode(next: typeof mode) {
+    setError(null);
+    setStatus(null);
+    setCode('');
+    setPassword('');
+    setMode(next);
+    emailRef.current?.focus();
+  }
+
+  async function run(action: () => Promise<void>) {
+    if (busy) return;
+    setError(null);
+    setStatus(null);
     setBusy(true);
     try {
-      const res = isSignUp
-        ? await signUpWithPassword(email, password, displayNameHe)
-        : await signInWithPassword(email, password);
-
-      if (!res.ok) {
-        setErrorMsg(res.error ?? 'שגיאה בהתחברות');
-        return;
-      }
-      if (res.needsEmailConfirmation) {
-        setInfoMsg('נשלח מייל אישור לתיבתך. אשר את הקישור ולאחר מכן התחבר.');
-        return;
-      }
-      onSuccess?.();
+      await action();
+    } catch {
+      setError('לא הצלחנו להתחבר כרגע. בדוק את החיבור ונסה שוב.');
     } finally {
       setBusy(false);
     }
   }
 
-  async function handleSendOtp(event: React.FormEvent) {
-    event.preventDefault();
-    setErrorMsg(null);
-    setInfoMsg(null);
-    if (!email.trim()) {
-      setErrorMsg('יש להזין כתובת אימייל.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await sendEmailOtp(email);
-      if (!res.ok) {
-        setErrorMsg(res.error ?? 'לא ניתן לשלוח קוד למייל.');
+  async function requestCode() {
+    await run(async () => {
+      const result = await sendEmailOtp(email);
+      if (!result.ok) {
+        setError(result.error ?? 'לא הצלחנו לשלוח קוד. נסה שוב.');
         return;
       }
-      setOtpSent(true);
-      setInfoMsg('שלחנו קוד אימות לכתובת האימייל שלך.');
-    } finally {
-      setBusy(false);
-    }
+      setCode('');
+      setRemaining(RESEND_WAIT_MS / 1000);
+      setResendAt(Date.now() + RESEND_WAIT_MS);
+      if (mode === 'code') setStatus('נשלח קוד חדש.');
+      setMode('code');
+      codeRef.current?.focus();
+    });
   }
 
-  async function handleVerifyOtp(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setErrorMsg(null);
-    setInfoMsg(null);
-    if (!otpCode.trim()) {
-      setErrorMsg('יש להזין את הקוד שקיבלת במייל.');
+    if (mode === 'email') return requestCode();
+    if (mode === 'code' && !new RegExp(`^\\d{${OTP_LENGTH}}$`).test(code)) {
+      setError(`יש להזין את כל ${OTP_LENGTH} הספרות של הקוד שקיבלת.`);
+      codeRef.current?.focus();
       return;
     }
-    setBusy(true);
-    try {
-      const res = await verifyEmailOtp(email, otpCode);
-      if (!res.ok) {
-        setErrorMsg(res.error ?? 'הקוד שגוי או פג תוקף.');
-        return;
+    await run(async () => {
+      const result = mode === 'code' ? await verifyEmailOtp(email, code)
+        : mode === 'signup' ? await signUpWithPassword(email, password, name)
+          : await signInWithPassword(email, password);
+      if (!result.ok) {
+        setError(result.error ?? 'לא הצלחנו להשלים את הכניסה.');
+      } else if (result.needsEmailConfirmation) {
+        setStatus('שלחנו קישור לאישור המייל. לאחר האישור אפשר להתחבר.');
+      } else {
+        onSuccess?.();
       }
-      onSuccess?.();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleGoogleLogin() {
-    setErrorMsg(null);
-    setInfoMsg(null);
-    setBusy(true);
-    try {
-      const res = await signInWithGoogle(redirectHash);
-      if (!res.ok) {
-        setErrorMsg(res.error ?? 'חיבור Google אינו מופעל כרגע בפרויקט.');
-      }
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return (
-    <Card className="mx-auto max-w-md">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {providers.google ? (
-          <>
+    <Card className="mx-auto w-full max-w-md shadow-sm">
+      <CardContent className="space-y-5 p-5 sm:p-7">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-semibold leading-tight text-ink-primary">
+            {mode === 'code' ? 'בדוק את תיבת המייל' : mode === 'signup' ? 'פתיחת חשבון' : title}
+          </h1>
+          {mode === 'code' ? (
+            <p className="break-words text-sm text-ink-secondary">
+              שלחנו קוד לכתובת <bdi dir="ltr" className="font-medium">{email.trim()}</bdi>.
+            </p>
+          ) : description ? <p className="text-sm text-ink-secondary">{description}</p> : null}
+        </div>
+
+        {providers.google && mode === 'email' ? (
+          <div className="space-y-4">
             <Button
-              type="button"
               variant="outline"
               className="w-full"
               disabled={busy}
-              onClick={() => {
-                void handleGoogleLogin();
-              }}
+              onClick={() => void run(async () => {
+                const result = await signInWithGoogle(redirectHash);
+                if (!result.ok) setError(result.error ?? 'הכניסה עם Google לא הצליחה.');
+              })}
             >
-              <LogIn className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-              <span>המשך עם חשבון Google</span>
+              כניסה עם Google
             </Button>
-
-            <div className="relative flex items-center py-1">
-              <div className="flex-grow border-t border-[#E2E8F0]" />
-              <span className="mx-3 shrink text-xs text-[#475569]">או באמצעות אימייל</span>
-              <div className="flex-grow border-t border-[#E2E8F0]" />
+            <div className="flex items-center gap-3 text-sm text-ink-secondary">
+              <div className="h-px flex-1 bg-border-subtle" />
+              או במייל
+              <div className="h-px flex-1 bg-border-subtle" />
             </div>
-          </>
+          </div>
         ) : null}
 
-        <Tabs.Root
-          value={mode}
-          onValueChange={(val) => {
-            setMode(val as 'password' | 'otp');
-            setErrorMsg(null);
-            setInfoMsg(null);
-          }}
-          dir="rtl"
-        >
-          <Tabs.List className="grid w-full grid-cols-2 rounded-lg bg-[#F1F5F9] p-1">
-            <Tabs.Trigger
-              value="password"
-              className="rounded-md px-3 py-1.5 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#FFFFFF] data-[state=active]:text-[#0F172A] data-[state=active]:shadow-xs"
-            >
-              אימייל וסיסמה
-            </Tabs.Trigger>
-            <Tabs.Trigger
-              value="otp"
-              className="rounded-md px-3 py-1.5 text-sm font-medium text-[#475569] transition data-[state=active]:bg-[#FFFFFF] data-[state=active]:text-[#0F172A] data-[state=active]:shadow-xs"
-            >
-              קוד חד-פעמי למייל
-            </Tabs.Trigger>
-          </Tabs.List>
+        <form onSubmit={(event) => void submit(event)} className="space-y-4">
+          {mode === 'signup' ? (
+            <Input label="שם מלא בעברית" autoComplete="name" value={name}
+              onChange={(event) => setName(event.target.value)} required minLength={2} readOnly={busy} />
+          ) : null}
 
-          <Tabs.Content value="password" className="mt-4 space-y-3">
-            <form onSubmit={handlePasswordSubmit} className="space-y-3">
-              {isSignUp ? (
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-[#0F172A]">
-                    שם מלא בעברית
-                  </label>
-                  <Input
-                    value={displayNameHe}
-                    onChange={(e) => setDisplayNameHe(e.target.value)}
-                    placeholder="למשל: דורי רימון"
-                    autoComplete="name"
-                  />
-                </div>
-              ) : null}
+          {mode === 'code' ? (
+            <Input
+              key="otp"
+              ref={codeRef}
+              label="קוד כניסה"
+              hint={`אפשר להדביק את כל ${OTP_LENGTH} הספרות בבת אחת.`}
+              error={error ?? undefined}
+              dir="ltr"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              enterKeyHint="go"
+              className="text-center font-mono font-semibold tracking-wider"
+              value={code}
+              readOnly={busy}
+              onChange={(event) => setCode(event.target.value.replace(/[\s\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g, ''))}
+            />
+          ) : (
+            <Input key="email" ref={emailRef} label="כתובת מייל" type="email" dir="ltr"
+              autoComplete="email" autoCapitalize="none" spellCheck={false}
+              value={email} onChange={(event) => setEmail(event.target.value)}
+              placeholder="name@example.com" required readOnly={busy} />
+          )}
 
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-[#0F172A]">אימייל</label>
-                <Input
-                  type="email"
-                  dir="ltr"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
-                  autoComplete="email"
-                />
-              </div>
+          {mode === 'password' || mode === 'signup' ? (
+            <Input label="סיסמה" type="password" dir="ltr" readOnly={busy} required
+              hint={mode === 'signup' ? 'לפחות שישה תווים' : undefined}
+              minLength={mode === 'signup' ? 6 : undefined}
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              value={password} onChange={(event) => setPassword(event.target.value)} />
+          ) : null}
 
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-[#0F172A]">סיסמה</label>
-                <Input
-                  type="password"
-                  dir="ltr"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="לפחות 6 תווים"
-                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                />
-              </div>
+          {error ? <p role="alert" className={mode === 'code' ? 'sr-only' : 'text-sm text-red-800'}>{error}</p> : null}
+          {status ? <p role="status" className="text-sm text-emerald-800">{status}</p> : null}
+          <Button type="submit" className="w-full" loading={busy}>
+            {mode === 'email' ? <Mail className="size-[18px]" aria-hidden="true" /> : null}
+            {mode === 'email' ? 'שליחת קוד למייל' : mode === 'signup' ? 'פתיחת חשבון' : 'כניסה'}
+          </Button>
+        </form>
 
-              <Button type="submit" className="w-full" loading={busy}>
-                {isSignUp ? (
-                  <>
-                    <UserPlus className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                    <span>הרשמה וכניסה</span>
-                  </>
-                ) : (
-                  <>
-                    <KeyRound className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                    <span>התחברות</span>
-                  </>
-                )}
+        <div className="flex flex-wrap items-center justify-between gap-x-2 border-t border-border-subtle pt-2">
+          {mode === 'code' ? (
+            <>
+              <Button variant="ghost" disabled={busy} onClick={() => changeMode('email')}>שינוי כתובת</Button>
+              <Button variant="ghost" disabled={busy || remaining > 0} onClick={() => void requestCode()}>
+                {remaining > 0 ? `שליחה מחדש בעוד ${remaining} שנ׳` : 'שליחה מחדש'}
               </Button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSignUp((prev) => !prev);
-                  setErrorMsg(null);
-                  setInfoMsg(null);
-                }}
-                className="w-full py-1 text-center text-sm font-medium text-[#1D4ED8] hover:underline"
-              >
-                {isSignUp ? 'כבר יש לך חשבון? לחץ להתחברות' : 'משתמש חדש? פתח חשבון בקלות'}
-              </button>
-            </form>
-          </Tabs.Content>
-
-          <Tabs.Content value="otp" className="mt-4 space-y-3">
-            {!otpSent ? (
-              <form onSubmit={handleSendOtp} className="space-y-3">
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-[#0F172A]">
-                    כתובת אימייל לקבלת קוד
-                  </label>
-                  <Input
-                    type="email"
-                    dir="ltr"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@example.com"
-                  />
-                </div>
-                <Button type="submit" className="w-full" loading={busy}>
-                  <Mail className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                  <span>שלח קוד חד-פעמי</span>
-                </Button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyOtp} className="space-y-3">
-                <div className="space-y-1">
-                  <label htmlFor={otpInputId} className="block text-sm font-medium text-[#0F172A]">
-                    קוד האימות שנשלח אל {email}
-                  </label>
-                  <Input
-                    id={otpInputId}
-                    dir="ltr"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                  />
-                </div>
-                <Button type="submit" className="w-full" loading={busy}>
-                  אמת והתחבר
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOtpSent(false);
-                    setOtpCode('');
-                  }}
-                  className="w-full py-1 text-center text-sm text-[#475569] hover:underline"
-                >
-                  שינוי כתובת אימייל או שליחה חוזרת
-                </button>
-              </form>
-            )}
-          </Tabs.Content>
-        </Tabs.Root>
-
-        {errorMsg ? (
-          <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
-            {errorMsg}
-          </div>
-        ) : null}
-
-        {infoMsg ? (
-          <div className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-sm text-[#15803D]">
-            {infoMsg}
-          </div>
-        ) : null}
+            </>
+          ) : mode === 'email' ? (
+            <Button variant="ghost" disabled={busy} onClick={() => changeMode('password')}>כניסה עם סיסמה</Button>
+          ) : (
+            <>
+              <Button variant="ghost" disabled={busy} onClick={() => changeMode('email')}>
+                <ArrowRight className="size-4" aria-hidden="true" /> כניסה עם קוד
+              </Button>
+              <Button variant="ghost" disabled={busy} onClick={() => changeMode(mode === 'signup' ? 'password' : 'signup')}>
+                {mode === 'signup' ? 'יש לי חשבון' : 'פתיחת חשבון עם סיסמה'}
+              </Button>
+            </>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

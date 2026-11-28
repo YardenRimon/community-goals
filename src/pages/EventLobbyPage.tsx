@@ -29,6 +29,12 @@ interface LobbyTableItem {
 }
 
 export function EventLobbyPage() {
+  const { eventId } = useParams();
+  const { user } = useAuth();
+  return <EventLobby key={JSON.stringify([eventId, user?.id])} />;
+}
+
+function EventLobby() {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
@@ -40,13 +46,15 @@ export function EventLobbyPage() {
   const [tableCodeInput, setTableCodeInput] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [loadError, setLoadError] = React.useState(false);
+  const loadSequence = React.useRef(0);
   const [loading, setLoading] = React.useState(true);
 
   const loadLobby = React.useCallback(async () => {
     if (!supabase || !eventId || !user) return;
-    setLoading(true);
+    const request = ++loadSequence.current;
     try {
-      const [{ data: ev }, { data: ep }, { data: tbls }] = await Promise.all([
+      const [{ data: ev, error: eventError }, { data: ep, error: participantError }, { data: tbls, error: tableError }] = await Promise.all([
         supabase.rpc('read_events', { p_event_id: eventId }).maybeSingle(),
         supabase
           .from('event_participants')
@@ -57,20 +65,23 @@ export function EventLobbyPage() {
         supabase.rpc('list_event_tables_for_lobby', { p_event_id: eventId }),
       ]);
 
-      setEventRow(ev ?? null);
-      setParticipantRow(ep ?? null);
-      setTables(tbls ?? []);
+      if (request !== loadSequence.current) return;
+      const readError = eventError ?? participantError ?? tableError;
+      if (readError) throw readError;
 
-      if (ep?.table_id && ev?.status !== 'locked') {
+      if (ev && ep?.table_id && ev.status !== 'locked') {
         navigate(`/tables/${ep.table_id}`, { replace: true });
         return;
       }
 
       if (ev?.status === 'locked') {
-        const [{ data: interGoals }, { data: groupGoals }] = await Promise.all([
+        const [{ data: interGoals, error: interGoalsError }, { data: groupGoals, error: groupGoalsError }] = await Promise.all([
           supabase.from('inter_group_unified_goals').select('*').eq('event_id', eventId),
           supabase.rpc('read_published_event_results', { p_event_id: eventId }),
         ]);
+
+        if (request !== loadSequence.current) return;
+        if (interGoalsError || groupGoalsError) throw interGoalsError ?? groupGoalsError;
 
         const linked: Stage4GroupGoalInput[] = (groupGoals ?? []).map((goal) => ({
           id: goal.id,
@@ -99,8 +110,14 @@ export function EventLobbyPage() {
           ),
         );
       }
+      setEventRow(ev);
+      setParticipantRow(ep);
+      setTables(tbls ?? []);
+      setLoadError(false);
+    } catch {
+      if (request === loadSequence.current) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (request === loadSequence.current) setLoading(false);
     }
   }, [eventId, navigate, user]);
 
@@ -108,6 +125,7 @@ export function EventLobbyPage() {
     if (!authLoading && user) {
       void loadLobby();
     }
+    return () => { loadSequence.current++; };
   }, [authLoading, loadLobby, user]);
 
   React.useEffect(() => {
@@ -177,7 +195,7 @@ export function EventLobbyPage() {
     }
   }
 
-  if (loading || authLoading) {
+  if ((loading && user) || authLoading) {
     return (
       <Card className="mx-auto max-w-2xl">
         <CardContent className="p-6 text-center text-sm text-[#475569]">
@@ -191,14 +209,21 @@ export function EventLobbyPage() {
     return (
       <EmptyState
         icon={<Users className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
-        title="אין גישה לאירוע זה"
-        description="חזור למסך הראשי והזן קוד הצטרפות תקין."
+        title={loadError ? 'לא הצלחנו לטעון את האירוע' : 'אין גישה לאירוע זה'}
+        description={loadError ? 'בדוק את החיבור ונסה שוב.' : 'חזור למסך הראשי והזן קוד הצטרפות תקין.'}
+        action={loadError ? <Button onClick={() => void loadLobby()}>נסה שוב</Button> : undefined}
       />
     );
   }
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      {loadError ? (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          לא הצלחנו לעדכן את הלובי.
+          <Button variant="outline" onClick={() => void loadLobby()}>נסה שוב</Button>
+        </div>
+      ) : null}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -242,7 +267,10 @@ export function EventLobbyPage() {
               <div className="relative flex-1">
                 <Input
                   dir="ltr"
-                  value={tableCodeInput}
+                  label="קוד שולחן"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    value={tableCodeInput}
                   onChange={(e) => setTableCodeInput(e.target.value.toUpperCase())}
                   placeholder="הזן קוד שולחן (למשל T1-A4K)"
                   aria-label="קוד שולחן"

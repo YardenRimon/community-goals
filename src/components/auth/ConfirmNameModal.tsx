@@ -1,12 +1,10 @@
 import * as React from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { UserCheck } from 'lucide-react';
 import {
   Button,
-  Card,
   CardContent,
-  CardDescription,
   CardHeader,
-  CardTitle,
   Input,
 } from '@/components/ui';
 import { useAuth } from '@/lib/authContext';
@@ -42,31 +40,34 @@ export function ConfirmNameModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4">
-      <Card className="w-full max-w-md shadow-lg">
+    <Dialog.Root open>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/45 p-4">
+          <Dialog.Content
+            className="mx-auto my-4 w-full max-w-md rounded-xl bg-surface shadow-lg sm:my-12"
+            onEscapeKeyDown={(event) => event.preventDefault()}
+            onInteractOutside={(event) => event.preventDefault()}
+          >
         <CardHeader>
-          <CardTitle>אישור שם מלא בעברית</CardTitle>
-          <CardDescription>
+          <Dialog.Title className="text-lg font-semibold">אישור שם מלא בעברית</Dialog.Title>
+          <Dialog.Description className="text-sm text-ink-secondary">
             השם שיוגדר כאן יוצג לחברי השולחן והמנחים לצד היעדים וההצבעות שלך.
-          </CardDescription>
+          </Dialog.Description>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-[#0F172A]">שם מלא לתצוגה</label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="למשל: יעל שפירא"
-                autoFocus
-              />
-            </div>
-
-            {errorMsg ? (
-              <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
-                {errorMsg}
-              </div>
-            ) : null}
+            <Input
+              label="שם מלא לתצוגה"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="למשל: יעל שפירא"
+              autoComplete="name"
+              error={errorMsg ?? undefined}
+              required
+              minLength={2}
+              readOnly={busy}
+            />
+            {errorMsg ? <span role="alert" className="sr-only">{errorMsg}</span> : null}
 
             <div className="flex items-center justify-between gap-2">
               <Button
@@ -85,7 +86,9 @@ export function ConfirmNameModal() {
             </div>
           </form>
         </CardContent>
-      </Card>
-    </div>
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

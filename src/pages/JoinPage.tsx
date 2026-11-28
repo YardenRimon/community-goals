@@ -252,9 +252,13 @@ export function JoinPage() {
               <CardContent>
                 <form onSubmit={handleQuickGuestSubmit} className="space-y-3">
                   <Input
+                    label="שם מלא בעברית"
+                    autoComplete="name"
+                    required
+                    minLength={2}
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="שם מלא בעברית"
+                    placeholder="למשל: יעל שפירא"
                     autoFocus
                   />
                   {guestError ? (

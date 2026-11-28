@@ -26,12 +26,12 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={textareaId}
           rows={rows}
           aria-invalid={error ? 'true' : undefined}
-          aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined}
+          aria-describedby={[error ? undefined : hintId, errorId].filter(Boolean).join(' ') || undefined}
           className={cn(
-            'w-full rounded-lg border bg-[#FFFFFF] px-3 py-2 text-sm leading-relaxed text-[#0F172A]',
+            'w-full rounded-lg border bg-surface px-3 py-2.5 text-[16px] leading-relaxed text-[#0F172A]',
             'placeholder:text-[#475569]/70 transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1',
-            error ? 'border-[#DC2626]' : 'border-[#E2E8F0] focus-visible:border-[#1D4ED8]',
+            error ? 'border-[#DC2626]' : 'border-slate-400 focus-visible:border-[#1D4ED8]',
             'disabled:cursor-not-allowed disabled:bg-[#F8FAFC] disabled:opacity-60',
             className,
           )}

@@ -67,7 +67,24 @@ interface ShareModalState {
   roleLabel: string;
 }
 
+const settingKeys = [
+  'title', 'event_date', 'status', 'stage1_prompt', 'votes_per_participant',
+  'advancing_goals_per_group', 'allow_quick_join', 'allow_participant_table_switch',
+] as const;
+
+type EventSettings = Pick<EventRow, (typeof settingKeys)[number]>;
+type SettingsForm = Omit<EventSettings, 'votes_per_participant' | 'advancing_goals_per_group'> & {
+  votes_per_participant: string;
+  advancing_goals_per_group: string;
+};
+
 export function EventManagePage() {
+  const { eventId } = useParams();
+  const { user } = useAuth();
+  return <EventManage key={JSON.stringify([eventId, user?.id])} />;
+}
+
+function EventManage() {
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
@@ -113,14 +130,23 @@ export function EventManagePage() {
   const [editingInterTitle, setEditingInterTitle] = React.useState('');
 
   // Event Settings
-  const [settingsTitle, setSettingsTitle] = React.useState('');
-  const [settingsDate, setSettingsDate] = React.useState('');
-  const [settingsStatus, setSettingsStatus] = React.useState<EventStatus>('active');
-  const [settingsPrompt, setSettingsPrompt] = React.useState('');
-  const [settingsVotesCount, setSettingsVotesCount] = React.useState('7');
-  const [settingsAdvancingLimit, setSettingsAdvancingLimit] = React.useState('10');
-  const [settingsAllowQuickJoin, setSettingsAllowQuickJoin] = React.useState(true);
-  const [settingsAllowSwitch, setSettingsAllowSwitch] = React.useState(false);
+  const [settingsDraft, setSettingsDraft] = React.useState<Partial<SettingsForm>>({});
+  const [settingsBaseline, setSettingsBaseline] = React.useState<EventSettings | null>(null);
+  const [savingSettings, setSavingSettings] = React.useState(false);
+  const [settingsError, setSettingsError] = React.useState<string | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const loadSequence = React.useRef(0);
+
+  function changeSetting<K extends keyof SettingsForm>(key: K, value: SettingsForm[K]) {
+    if (eventRow) {
+      setSettingsBaseline((baseline) => ({
+        ...eventRow,
+        ...baseline,
+        [key]: key in settingsDraft && baseline ? baseline[key] : eventRow[key],
+      }));
+    }
+    setSettingsDraft((draft) => ({ ...draft, [key]: value }));
+  }
 
   const isSuperAdmin = profile?.system_role === 'super_admin';
   const canManageEvent = isSuperAdmin || isEventManager;
@@ -135,18 +161,18 @@ export function EventManagePage() {
 
   const loadAll = React.useCallback(async () => {
     if (!supabase || !eventId || !user) return;
-    setErrorMsg(null);
+    const request = ++loadSequence.current;
 
     try {
       const [
         { data: ev, error: evErr },
-        { data: tbls },
-        { data: parts },
-        { data: mgrs },
-        { data: gGoals },
-        { data: pGoals },
-        { data: vts },
-        { data: iGoals },
+        { data: tbls, error: tblsError },
+        { data: parts, error: partsError },
+        { data: mgrs, error: mgrsError },
+        { data: gGoals, error: gGoalsError },
+        { data: pGoals, error: pGoalsError },
+        { data: vts, error: vtsError },
+        { data: iGoals, error: iGoalsError },
       ] = await Promise.all([
         supabase.rpc('read_events', { p_event_id: eventId }).maybeSingle(),
         supabase
@@ -168,39 +194,25 @@ export function EventManagePage() {
         supabase.from('inter_group_unified_goals').select('*').eq('event_id', eventId),
       ]);
 
-      if (evErr || !ev) {
-        setErrorMsg('האירוע לא נמצא או שאין לך הרשאה לנהל אותו.');
-        setLoading(false);
+      if (request !== loadSequence.current) return;
+      const readError = evErr ?? tblsError ?? partsError ?? mgrsError ?? gGoalsError ?? pGoalsError ?? vtsError ?? iGoalsError;
+      if (readError) throw readError;
+      if (!ev) {
+        setEventRow(null);
+        setLoadError(null);
         return;
       }
 
-      const { data: orgRow } = await supabase
+      const { data: orgRow, error: orgError } = await supabase
         .from('organizations')
         .select('name')
         .eq('id', ev.organization_id)
         .maybeSingle();
-
-      setOrgName(orgRow?.name ?? 'קהילה');
-      setEventRow(ev);
-      setSettingsTitle(ev.title);
-      setSettingsDate(ev.event_date);
-      setSettingsStatus(ev.status);
-      setSettingsPrompt(ev.stage1_prompt);
-      setSettingsVotesCount(String(ev.votes_per_participant));
-      setSettingsAdvancingLimit(String(ev.advancing_goals_per_group));
-      setSettingsAllowQuickJoin(ev.allow_quick_join);
-      setSettingsAllowSwitch(ev.allow_participant_table_switch);
+      if (orgError) throw orgError;
 
       const tableList = tbls ?? [];
-      setTables(tableList);
-      if (tableList.length > 0 && !manualTableId) {
-        setManualTableId(tableList[0].id);
-      }
-
       const partList = parts ?? [];
-      setParticipants(partList);
       const mgrList = mgrs ?? [];
-      setManagers(mgrList);
 
       const userEmailLower = (profile?.email ?? user.email ?? '').trim().toLowerCase();
       const userIsMgr = mgrList.some(
@@ -211,13 +223,6 @@ export function EventManagePage() {
       const userIsFac = partList.some(
         (p) => p.user_id === user.id && p.table_role === 'facilitator',
       );
-      setIsEventManager(userIsMgr);
-      setIsTableFacilitator(userIsFac);
-
-      if (!isSuperAdmin && !userIsMgr && userIsFac) {
-        setActiveTab('stage4');
-      }
-
       const userIds = Array.from(
         new Set(
           [
@@ -227,39 +232,56 @@ export function EventManagePage() {
         ),
       );
 
+      const profileMap: Record<string, ProfileRow> = {};
       if (userIds.length > 0) {
-        const { data: profs } = await supabase
+        const { data: profs, error } = await supabase
           .from('profiles')
           .select('*')
           .in('id', userIds);
-        const map: Record<string, ProfileRow> = {};
-        for (const pr of profs ?? []) {
-          map[pr.id] = pr;
-        }
-        setProfilesById(map);
-      } else {
-        setProfilesById({});
+        if (error) throw error;
+        for (const person of profs ?? []) profileMap[person.id] = person;
       }
+      if (request !== loadSequence.current) return;
+
+      setLoadError(null);
+      setOrgName(orgRow?.name ?? 'קהילה');
+      setEventRow(ev);
+      setTables(tableList);
+      setManualTableId((current) => tableList.some((table) => table.id === current) ? current : tableList[0]?.id ?? '');
+      setParticipants(partList);
+      setManagers(mgrList);
+      setIsEventManager(userIsMgr);
+      setIsTableFacilitator(userIsFac);
+      if (!isSuperAdmin && !userIsMgr && userIsFac) setActiveTab('stage4');
+      setProfilesById(profileMap);
 
       setGroupGoals(gGoals ?? []);
       setVisiblePersonalGoals(pGoals ?? []);
       setVotes(vts ?? []);
       setInterGoals(iGoals ?? []);
+    } catch {
+      if (request === loadSequence.current) setLoadError('לא הצלחנו לעדכן את נתוני האירוע. אפשר לנסות שוב.');
     } finally {
-      setLoading(false);
+      if (request === loadSequence.current) setLoading(false);
     }
-  }, [eventId, isSuperAdmin, manualTableId, profile?.email, user]);
+  }, [eventId, isSuperAdmin, profile?.email, user]);
 
   React.useEffect(() => {
     if (!authLoading && user) {
       void loadAll();
     }
+    return () => { loadSequence.current++; };
   }, [authLoading, loadAll, user]);
 
   React.useEffect(() => {
     if (!supabase || !eventId || !user) return;
     const channel = supabase
       .channel(`manage-event-${eventId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'events', filter: `id=eq.${eventId}` },
+        () => void loadAll(),
+      )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'event_tables', filter: `event_id=eq.${eventId}` },
@@ -335,12 +357,14 @@ export function EventManagePage() {
 
   async function handleSaveTableRename(tableId: string) {
     if (!supabase || !editingTableName.trim()) return;
-    const { error } = await supabase
+    setErrorMsg(null);
+    setToastMsg(null);
+    const { data, error } = await supabase
       .from('event_tables')
       .update({ name: editingTableName.trim() })
-      .eq('id', tableId);
-    if (error) {
-      setErrorMsg(error.message);
+      .eq('id', tableId).select('id').maybeSingle();
+    if (error || !data) {
+      setErrorMsg('לא הצלחנו לשנות את שם השולחן. אפשר לנסות שוב.');
       return;
     }
     setEditingTableId(null);
@@ -375,7 +399,13 @@ export function EventManagePage() {
       setErrorMsg('לא ניתן למחוק שולחן שיש בו משתתפים משובצים. העבר אותם לשולחן אחר תחילה.');
       return;
     }
-    await supabase.from('event_tables').delete().eq('id', table.id);
+    setErrorMsg(null);
+    setToastMsg(null);
+    const { data, error } = await supabase.from('event_tables').delete().eq('id', table.id).select('id').maybeSingle();
+    if (error || !data) {
+      setErrorMsg('לא הצלחנו למחוק את השולחן. אפשר לנסות שוב.');
+      return;
+    }
     showToast(`${table.name} נמחק`);
     await loadAll();
   }
@@ -383,13 +413,19 @@ export function EventManagePage() {
   // Participant & Role management
   async function handleAssignParticipantTable(participantId: string, nextTableId: string) {
     if (!supabase) return;
-    await supabase
+    setErrorMsg(null);
+    setToastMsg(null);
+    const { data, error } = await supabase
       .from('event_participants')
       .update({
         table_id: nextTableId || null,
         table_role: nextTableId ? undefined : 'participant',
       })
-      .eq('id', participantId);
+      .eq('id', participantId).select('id').maybeSingle();
+    if (error || !data) {
+      setErrorMsg('לא הצלחנו לעדכן את השיוך לשולחן. אפשר לנסות שוב.');
+      return;
+    }
     showToast('שיוך המשתתף לשולחן עודכן');
     await loadAll();
   }
@@ -397,10 +433,16 @@ export function EventManagePage() {
   async function handleToggleParticipantRole(part: ParticipantRow) {
     if (!supabase || !part.table_id) return;
     const nextRole: TableRole = part.table_role === 'facilitator' ? 'participant' : 'facilitator';
-    await supabase
+    setErrorMsg(null);
+    setToastMsg(null);
+    const { data, error } = await supabase
       .from('event_participants')
       .update({ table_role: nextRole })
-      .eq('id', part.id);
+      .eq('id', part.id).select('id').maybeSingle();
+    if (error || !data) {
+      setErrorMsg('לא הצלחנו לעדכן את תפקיד המשתתף. אפשר לנסות שוב.');
+      return;
+    }
     showToast(
       `${getParticipantDisplayName(part)} הוגדר כ-${nextRole === 'facilitator' ? 'מנחה שולחן' : 'משתתף'}`,
     );
@@ -468,7 +510,13 @@ export function EventManagePage() {
 
   async function handleRemoveEventManager(managerId: string) {
     if (!supabase) return;
-    await supabase.from('event_managers').delete().eq('id', managerId);
+    setErrorMsg(null);
+    setToastMsg(null);
+    const { data, error } = await supabase.from('event_managers').delete().eq('id', managerId).select('id').maybeSingle();
+    if (error || !data) {
+      setErrorMsg('לא הצלחנו להסיר את הרשאת מנהל האירוע. אפשר לנסות שוב.');
+      return;
+    }
     showToast('הרשאת מנהל האירוע הוסרה');
     await loadAll();
   }
@@ -542,13 +590,22 @@ export function EventManagePage() {
       }
 
       const ids = proposalGoals.map((g) => g.id);
-      await supabase
+      const { data: linked, error: linkError } = await supabase
         .from('group_unified_goals')
         .update({
           stage4_box_state: 'unified',
           inter_group_unified_goal_id: createdInter.id,
         })
-        .in('id', ids);
+        .in('id', ids)
+        .eq('event_id', eventRow.id)
+        .eq('stage4_box_state', 'proposal')
+        .select('id');
+      if (linkError || linked.length !== ids.length) {
+        setErrorMsg('לא הצלחנו לקשר את כל היעדים לתיבה החדשה. בדוק את התוצר ואת תיבת ההצעה לפני ניסיון נוסף.');
+        await loadAll();
+        return;
+      }
+
 
       setStage4TitleInput('');
       showToast('נשמר יעד אחוד בין-קבוצתי חדש בתוצר הסופי');
@@ -560,10 +617,16 @@ export function EventManagePage() {
 
   async function handleSaveInterTitle(interId: string) {
     if (!supabase || !editingInterTitle.trim()) return;
-    await supabase
+    setErrorMsg(null);
+    setToastMsg(null);
+    const { data, error } = await supabase
       .from('inter_group_unified_goals')
       .update({ title: editingInterTitle.trim() })
-      .eq('id', interId);
+      .eq('id', interId).select('id').maybeSingle();
+    if (error || !data) {
+      setErrorMsg('לא הצלחנו לשנות את כותרת היעד. אפשר לנסות שוב.');
+      return;
+    }
     setEditingInterId(null);
     await loadAll();
   }
@@ -591,42 +654,60 @@ export function EventManagePage() {
     await loadAll();
   }
 
-  // Event Settings Save
   async function handleSaveSettings(event: React.FormEvent) {
     event.preventDefault();
-    if (!supabase || !eventRow) return;
-    setBusy(true);
-    setErrorMsg(null);
+    if (!supabase || !eventRow || !settingsBaseline || savingSettings) return;
+
+    const editedKeys = settingKeys.filter((key) => key in settingsDraft);
+    if (editedKeys.length === 0) return;
+    const updates: Partial<EventSettings> = {
+      ...settingsDraft,
+      votes_per_participant: settingsDraft.votes_per_participant === undefined
+        ? undefined
+        : Number(settingsDraft.votes_per_participant),
+      advancing_goals_per_group: settingsDraft.advancing_goals_per_group === undefined
+        ? undefined
+        : Number(settingsDraft.advancing_goals_per_group),
+      title: settingsDraft.title?.trim(),
+      stage1_prompt: settingsDraft.stage1_prompt?.trim(),
+    };
+    if (updates.title === '' || updates.stage1_prompt === '' || updates.event_date === '') {
+      setSettingsError('יש למלא שם אירוע, תאריך והנחיית כתיבה.');
+      return;
+    }
+    const expected = Object.fromEntries(editedKeys.map((key) => [key, settingsBaseline[key]]));
+    setSavingSettings(true);
+    setSettingsError(null);
     try {
-      const votesCount = Math.min(15, Math.max(1, Number.parseInt(settingsVotesCount, 10) || 7));
-      const advancingCount = Math.min(30, Math.max(1, Number.parseInt(settingsAdvancingLimit, 10) || 10));
-
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('events')
-        .update({
-          title: settingsTitle.trim() || eventRow.title,
-          event_date: settingsDate || eventRow.event_date,
-          status: settingsStatus,
-          stage1_prompt: settingsPrompt.trim() || eventRow.stage1_prompt,
-          votes_per_participant: votesCount,
-          advancing_goals_per_group: advancingCount,
-          allow_quick_join: settingsAllowQuickJoin,
-          allow_participant_table_switch: settingsAllowSwitch,
-        })
-        .eq('id', eventRow.id);
+        .update(updates)
+        .eq('id', eventRow.id)
+        .match(expected)
+        .select('id')
+        .maybeSingle();
 
-      if (error) {
-        setErrorMsg(error.message);
+      if (error || !data) {
+        setSettingsError(error
+          ? 'לא הצלחנו לשמור את ההגדרות. השינויים נשארו בטופס.'
+          : 'הערכים השתנו מאז תחילת העריכה או שאין הרשאה לשמור. אפשר לרענן את נתוני השרת ולבדוק שוב.');
+        if (!error) await loadAll();
         return;
       }
-      showToast('הגדרות האירוע נשמרו בהצלחה');
+      showToast('הגדרות האירוע נשמרו');
+      loadSequence.current++;
+      setEventRow((current) => current ? { ...current, ...Object.fromEntries(
+        editedKeys.map((key) => [key, updates[key]]),
+      ) } : current);
+      setSettingsDraft({});
+      setSettingsBaseline(null);
       await loadAll();
     } finally {
-      setBusy(false);
+      setSavingSettings(false);
     }
   }
 
-  if (loading || authLoading) {
+  if ((loading && user) || authLoading) {
     return (
       <Card>
         <CardContent className="p-6 text-center text-sm text-[#475569]">
@@ -639,9 +720,10 @@ export function EventManagePage() {
   if (!eventRow || (!canManageEvent && !canAccessStage4)) {
     return (
       <EmptyState
+        action={loadError ? <Button onClick={() => void loadAll()}>נסה שוב</Button> : undefined}
         icon={<Shield className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
-        title="אין גישה לניהול אירוע זה"
-        description="מסך זה פתוח למנהל המערכת, למנהלי האירוע ולמנחי השולחנות."
+        title={loadError ? 'לא ניתן לטעון את האירוע' : 'אין גישה לניהול אירוע זה'}
+        description={loadError ?? 'מסך זה פתוח למנהל המערכת, למנהלי האירוע ולמנחי השולחנות.'}
       />
     );
   }
@@ -836,8 +918,14 @@ export function EventManagePage() {
         </div>
       ) : null}
 
+      {loadError ? (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          {loadError}
+          <Button variant="outline" onClick={() => void loadAll()}>נסה שוב</Button>
+        </div>
+      ) : null}
       {errorMsg ? (
-        <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-sm text-[#B91C1C]">
+        <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-sm text-[#B91C1C]">
           {errorMsg}
         </div>
       ) : null}
@@ -1677,107 +1765,112 @@ export function EventManagePage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSaveSettings} className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label className="block text-sm font-medium text-[#0F172A]">שם האירוע</label>
+                <fieldset disabled={savingSettings} className="min-w-0 space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Input
-                      value={settingsTitle}
-                      onChange={(e) => setSettingsTitle(e.target.value)}
+                      label="שם האירוע"
+                      value={settingsDraft.title ?? eventRow.title}
+                      onChange={(e) => changeSetting('title', e.target.value)}
+                      required
                     />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-sm font-medium text-[#0F172A]">תאריך האירוע</label>
                     <Input
+                      label="תאריך האירוע"
                       type="date"
                       dir="ltr"
                       disabled={eventDateLocked}
-                      value={settingsDate}
-                      onChange={(e) => setSettingsDate(e.target.value)}
+                      value={settingsDraft.event_date ?? eventRow.event_date}
+                      onChange={(e) => changeSetting('event_date', e.target.value)}
+                      required
                     />
                     {eventDateLocked ? (
                       <p className="text-[13px] text-slate-600">תאריך של אירוע שעבר או ננעל נשמר במאגר.</p>
                     ) : null}
                   </div>
-                </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <label className="block text-sm font-medium text-[#0F172A]">סטטוס האירוע</label>
-                    <select
-                      value={settingsStatus}
-                      onChange={(e) => setSettingsStatus(e.target.value as EventStatus)}
-                      className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-3 text-sm text-[#0F172A]"
-                    >
-                      <option value="draft">טיוטה</option>
-                      <option value="active">פעיל (פתוח להשתתפות)</option>
-                      <option value="locked">נעול במאגר (תוצאות פורסמו)</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-sm font-medium text-[#0F172A]">
-                      יעדים לדירוג לכל משתתף
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <label className="flex flex-col gap-1.5 text-sm font-medium text-ink-primary">
+                      סטטוס האירוע
+                      <select
+                        value={settingsDraft.status ?? eventRow.status}
+                        onChange={(e) => changeSetting('status', e.target.value as EventStatus)}
+                        className="min-h-11 w-full rounded-lg border border-slate-400 bg-surface px-3 text-[16px]"
+                      >
+                        <option value="draft">טיוטה</option>
+                        <option value="active">פעיל</option>
+                        <option value="locked">נעול במאגר</option>
+                      </select>
                     </label>
                     <Input
+                      label="יעדים לדירוג למשתתף"
                       type="number"
                       min={1}
                       max={15}
                       dir="ltr"
-                      value={settingsVotesCount}
-                      onChange={(e) => setSettingsVotesCount(e.target.value)}
+                      value={settingsDraft.votes_per_participant ?? String(eventRow.votes_per_participant)}
+                      onChange={(e) => changeSetting('votes_per_participant', e.target.value)}
+                      required
                     />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-sm font-medium text-[#0F172A]">
-                      עולים משולחן לשלב 4
-                    </label>
                     <Input
+                      label="יעדים שעולים לשלב 4"
                       type="number"
                       min={1}
                       max={30}
                       dir="ltr"
-                      value={settingsAdvancingLimit}
-                      onChange={(e) => setSettingsAdvancingLimit(e.target.value)}
+                      value={settingsDraft.advancing_goals_per_group ?? String(eventRow.advancing_goals_per_group)}
+                      onChange={(e) => changeSetting('advancing_goals_per_group', e.target.value)}
+                      required
                     />
                   </div>
-                </div>
 
-                <div className="space-y-1">
-                  <label className="block text-sm font-medium text-[#0F172A]">
-                    הנחיית כתיבה למשתתפים (שלב 1)
-                  </label>
                   <Textarea
+                    label="הנחיית כתיבה למשתתפים"
                     rows={3}
-                    value={settingsPrompt}
-                    onChange={(e) => setSettingsPrompt(e.target.value)}
+                    value={settingsDraft.stage1_prompt ?? eventRow.stage1_prompt}
+                    onChange={(e) => changeSetting('stage1_prompt', e.target.value)}
+                    required
                   />
+
+                  <div className="rounded-xl border border-border-subtle px-3.5">
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 py-2 text-sm text-ink-primary">
+                      <input
+                        type="checkbox"
+                        checked={settingsDraft.allow_quick_join ?? eventRow.allow_quick_join}
+                        onChange={(e) => changeSetting('allow_quick_join', e.target.checked)}
+                        className="size-5 shrink-0 accent-action-primary"
+                      />
+                      <span>כניסה מהירה למשתתפים עם שם מלא</span>
+                    </label>
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-border-subtle py-2 text-sm text-ink-primary">
+                      <input
+                        type="checkbox"
+                        checked={settingsDraft.allow_participant_table_switch ?? eventRow.allow_participant_table_switch}
+                        onChange={(e) => changeSetting('allow_participant_table_switch', e.target.checked)}
+                        className="size-5 shrink-0 accent-action-primary"
+                      />
+                      <span>בחירה עצמאית של שולחן בלובי</span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                {settingsError ? <p role="alert" className="text-sm text-red-800">{settingsError}</p> : null}
+                <div role="status" className="text-sm text-slate-600">
+                  {settingsBaseline && settingKeys.some((key) => key in settingsDraft && settingsBaseline[key] !== eventRow[key])
+                    ? 'הגדרה שערכת השתנתה בשרת. כדי לבדוק את הערכים המעודכנים, אפשר לבטל את העריכה ולהתחיל שוב.'
+                    : settingsBaseline ? 'יש שינויים שטרם נשמרו.' : null}
                 </div>
-
-                <div className="space-y-2 rounded-xl border border-[#E2E8F0] p-3.5">
-                  <label className="flex items-center gap-2.5 text-sm text-[#0F172A] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={settingsAllowQuickJoin}
-                      onChange={(e) => setSettingsAllowQuickJoin(e.target.checked)}
-                      className="h-4 w-4 accent-[#1D4ED8]"
-                    />
-                    <span>אפשר כניסה מהירה למשתתפים עם שם מלא (בסריקת QR / קוד)</span>
-                  </label>
-
-                  <label className="flex items-center gap-2.5 text-sm text-[#0F172A] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={settingsAllowSwitch}
-                      onChange={(e) => setSettingsAllowSwitch(e.target.checked)}
-                      className="h-4 w-4 accent-[#1D4ED8]"
-                    />
-                    <span>אפשר למשתתפים בלובי לבחור שולחן בעצמם</span>
-                  </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" loading={savingSettings} disabled={!settingsBaseline}>
+                    <Check className="size-4" aria-hidden="true" />
+                    שמירת הגדרות
+                  </Button>
+                  {settingsBaseline ? (
+                    <Button variant="outline" disabled={savingSettings} onClick={() => {
+                      setSettingsDraft({});
+                      setSettingsBaseline(null);
+                      setSettingsError(null);
+                    }}>ביטול שינויים</Button>
+                  ) : null}
                 </div>
-
-                <Button type="submit" loading={busy}>
-                  <Check className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>שמור הגדרות אירוע</span>
-                </Button>
               </form>
             </CardContent>
           </Card>
