@@ -9,6 +9,7 @@ import { isSupabaseConfigured } from '@/lib/env';
 import { consumeGoogleRedirect } from '@/lib/googleOAuth';
 import { checkSupabaseConnection, type SupabaseConnectionResult } from '@/lib/supabase';
 import { DashboardPage } from '@/pages/DashboardPage';
+import { EmailSignInPage } from '@/pages/EmailSignInPage';
 import { EventLobbyPage } from '@/pages/EventLobbyPage';
 import { EventManagePage } from '@/pages/EventManagePage';
 import { JoinPage } from '@/pages/JoinPage';
@@ -72,6 +73,7 @@ function AppLayout() {
             />
           }
         />
+        <Route path="/email-sign-in" element={<EmailSignInPage />} />
         <Route path="/join" element={<JoinPage />} />
         <Route path="/events/:eventId/manage" element={<EventManagePage />} />
         <Route path="/events/:eventId/print-qr" element={<PrintQrPage />} />
