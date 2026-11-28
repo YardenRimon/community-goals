@@ -69,7 +69,7 @@ function SortableBallotItem({
       ref={setNodeRef}
       style={style}
       className={`flex items-center gap-2.5 rounded-xl border bg-surface p-3 ${
-        isDragging ? 'border-[#1D4ED8] opacity-70 shadow-md' : 'border-border-subtle'
+        isDragging ? 'border-action-primary opacity-70 shadow-md' : 'border-border-subtle'
       }`}
     >
       <button
@@ -83,7 +83,7 @@ function SortableBallotItem({
         <GripVertical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
       </button>
 
-      <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-[#1D4ED8] px-2 py-1 text-center text-[#FFFFFF]">
+      <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-action-primary px-2 py-1 text-center text-on-canopy">
         <span className="text-xs font-semibold">מקום {rankIndex + 1}</span>
         <span className="text-xs opacity-90">{points} נק׳</span>
       </div>
@@ -214,10 +214,10 @@ export function MobileVotingPanel({
       </div>
 
       {alreadySubmitted && hasUnsavedChanges ? (
-        <p role="status" className="text-sm text-amber-900">השינויים בדירוג טרם נשלחו.</p>
+        <p role="status" className="text-sm text-warning-ink">השינויים בדירוג טרם נשלחו.</p>
       ) : null}
-      {effectiveRequired === 0 ? <p className="text-sm text-slate-600">עדיין אין יעדים להצבעה.</p> : null}
-      <p className="text-sm text-slate-600">הדירוג יופיע עם שם המצביע בתוצאות השולחן.</p>
+      {effectiveRequired === 0 ? <p className="text-sm text-ink-secondary">עדיין אין יעדים להצבעה.</p> : null}
+      <p className="text-sm text-ink-secondary">הדירוג יופיע עם שם המצביע בתוצאות השולחן.</p>
 
       <Tabs.Root
         value={subStep}
@@ -227,20 +227,20 @@ export function MobileVotingPanel({
         <Tabs.List className="grid w-full grid-cols-2 rounded-xl border border-border-subtle bg-panel p-1">
           <Tabs.Trigger
             value="select"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-surface data-[state=active]:text-ink-primary"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-soft data-[state=active]:text-action-primary data-[state=active]:ring-1 data-[state=active]:ring-action-border"
           >
             1. בחירת יעדים ({selectedGoalIds.length}/{effectiveRequired})
           </Tabs.Trigger>
           <Tabs.Trigger
             value="reorder"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-surface data-[state=active]:text-ink-primary"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-soft data-[state=active]:text-action-primary data-[state=active]:ring-1 data-[state=active]:ring-action-border"
           >
             2. סידור דירוג ושליחה
           </Tabs.Trigger>
         </Tabs.List>
 
         <Tabs.Content value="select" className="mt-3 space-y-2.5">
-          <div role="status" className="text-sm text-slate-600">{selectionMessage}</div>
+          <div role="status" className="text-sm text-ink-secondary">{selectionMessage}</div>
           {goals.map((g) => {
             const rankIdx = selectedGoalIds.indexOf(g.id);
             const isSelected = rankIdx !== -1;
@@ -259,8 +259,8 @@ export function MobileVotingPanel({
                     onClick={() => toggleGoalCheckbox(g.id)}
                     className={`flex size-11 flex-col items-center justify-center rounded-lg border-2 text-xs font-semibold transition ${
                       isSelected
-                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-[#FFFFFF]'
-                        : 'border-[#CBD5E1] bg-surface text-transparent hover:border-[#1D4ED8]'
+                        ? 'border-action-primary bg-action-primary text-on-canopy'
+                        : 'border-border-control bg-surface text-transparent hover:border-action-primary'
                     }`}
                     aria-pressed={isSelected}
                     aria-label={isSelected ? `בטל בחירת ${g.title}` : `בחר את ${g.title}`}
@@ -287,7 +287,7 @@ export function MobileVotingPanel({
                       key={`${a.participantId}-${idx}`}
                       className="rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-ink-primary"
                     >
-                      <span className="font-medium text-[#1D4ED8]">{a.name}: </span>
+                      <span className="font-medium text-action-primary">{a.name}: </span>
                       <span>{a.originalContent}</span>
                     </div>
                   ))}
@@ -339,7 +339,7 @@ export function MobileVotingPanel({
                 </SortableContext>
               </DndContext>
 
-              {error ? <p role="alert" className="text-sm text-red-800">{error}</p> : null}
+              {error ? <p role="alert" className="text-sm text-danger-ink">{error}</p> : null}
               <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-border-subtle bg-surface pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 <Button variant="outline" onClick={() => setSubStep('select')}>
                   חזור לבחירה

@@ -22,7 +22,7 @@ export function Breadcrumbs({ items }: { items: readonly BreadcrumbItem[] }) {
                   {label}
                 </Link>
               ) : (
-                <span aria-current={isCurrent ? 'page' : undefined} className={isCurrent ? 'min-w-0 [overflow-wrap:anywhere] font-semibold text-ink-primary' : 'min-w-0 [overflow-wrap:anywhere]'}>
+                <span aria-current={isCurrent ? 'page' : undefined} className={isCurrent ? 'min-w-0 [overflow-wrap:anywhere] rounded-md bg-panel px-2 py-0.5 font-semibold text-walnut' : 'min-w-0 [overflow-wrap:anywhere]'}>
                   {label}
                 </span>
               )}

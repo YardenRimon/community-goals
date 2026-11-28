@@ -29,9 +29,9 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           aria-describedby={[error ? undefined : hintId, errorId].filter(Boolean).join(' ') || undefined}
           className={cn(
             'w-full rounded-lg border bg-surface px-3 py-2.5 text-[16px] leading-relaxed text-ink-primary',
-            'placeholder:text-ink-secondary/70 transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-1',
-            error ? 'border-[#DC2626]' : 'border-border-control focus-visible:border-[#1D4ED8]',
+            'placeholder:text-ink-secondary/85 transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-primary focus-visible:ring-offset-1',
+            error ? 'border-danger-strong' : 'border-border-control focus-visible:border-action-primary',
             'disabled:cursor-not-allowed disabled:bg-page disabled:opacity-60',
             className,
           )}
@@ -43,7 +43,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           </span>
         ) : null}
         {error ? (
-          <span id={errorId} className="text-xs font-medium text-[#B91C1C]">
+          <span id={errorId} className="text-xs font-medium text-danger-ink">
             {error}
           </span>
         ) : null}

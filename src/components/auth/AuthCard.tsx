@@ -131,7 +131,7 @@ export function AuthCard({
   }
 
   return (
-    <Card className="mx-auto w-full max-w-md shadow-sm">
+    <Card className="mx-auto w-full max-w-md border-t-4 border-t-clay shadow-sm">
       <CardContent className="space-y-5 p-5 sm:p-7">
         <div className="space-y-1.5">
           <h1 className="text-2xl font-semibold leading-tight text-ink-primary">
@@ -202,8 +202,8 @@ export function AuthCard({
               value={password} onChange={(event) => setPassword(event.target.value)} />
           ) : null}
 
-          {error ? <p role="alert" className={mode === 'code' ? 'sr-only' : 'text-sm text-red-800'}>{error}</p> : null}
-          {status ? <p role="status" className="text-sm text-emerald-800">{status}</p> : null}
+          {error ? <p role="alert" className={mode === 'code' ? 'sr-only' : 'text-sm text-danger-ink'}>{error}</p> : null}
+          {status ? <p role="status" className="text-sm text-success-ink">{status}</p> : null}
           {mode === 'code' ? (
             <Button variant="outline" className="w-full" disabled={busy} onClick={() => void pasteCode()}>
               <ClipboardPaste className="size-[18px]" aria-hidden="true" />

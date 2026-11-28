@@ -40,7 +40,7 @@ export function PrintQrPage() {
   }
 
   if (!eventRow?.manager_join_code) {
-    return <div className="p-6 text-center text-sm text-[#B91C1C]">הדף זמין למנהלי האירוע בלבד.</div>;
+    return <div className="p-6 text-center text-sm text-danger-ink">הדף זמין למנהלי האירוע בלבד.</div>;
   }
 
   return (
@@ -89,7 +89,7 @@ export function PrintQrPage() {
       </div>
 
       {/* דף מרוכז למנחי שולחנות וללובי אירוע */}
-      <Card className="break-before-page border-2 border-[#BFDBFE]">
+      <Card className="break-before-page border-2 border-action-border">
         <CardContent className="space-y-4 p-6">
           <div className="border-b border-border-subtle pb-3">
             <h2 className="text-lg font-semibold text-ink-primary">
@@ -116,7 +116,7 @@ export function PrintQrPage() {
             </div>
 
             <div className="rounded-xl border border-border-subtle p-4 space-y-2">
-              <div className="font-semibold text-[#1D4ED8]">הצטרפות מנהל אירוע (שלב 4 ופתיחת שולחנות)</div>
+              <div className="font-semibold text-action-primary">הצטרפות מנהל אירוע (שלב 4 ופתיחת שולחנות)</div>
               <div className="flex items-center gap-3">
                 <QRCodeSVG
                   value={buildJoinUrl({ token: eventRow.manager_join_token })}
@@ -124,7 +124,7 @@ export function PrintQrPage() {
                 />
                 <div className="space-y-1">
                   <div className="text-xs text-ink-secondary">קוד מנהל אירוע:</div>
-                  <div dir="ltr" className="font-mono text-base font-semibold text-[#1D4ED8]">
+                  <div dir="ltr" className="font-mono text-base font-semibold text-action-primary">
                     {eventRow.manager_join_code}
                   </div>
                 </div>
@@ -145,7 +145,7 @@ export function PrintQrPage() {
                 <div className="space-y-0.5">
                   <div className="text-sm font-semibold text-ink-primary">מנחה {table.name}</div>
                   <div className="text-xs text-ink-secondary">קוד מנחה:</div>
-                  <div dir="ltr" className="font-mono text-sm font-semibold text-[#1D4ED8]">
+                  <div dir="ltr" className="font-mono text-sm font-semibold text-action-primary">
                     {table.facilitator_join_code}
                   </div>
                 </div>

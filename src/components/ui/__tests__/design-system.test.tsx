@@ -47,7 +47,7 @@ describe('Design System & Infrastructure Guards (Milestone 1)', () => {
     expect(screen.queryByText('דני כהן: הניסוח המקורי שלי')).not.toBeInTheDocument();
   });
 
-  it('renders StrengthBadge with exact semantic colors and Hebrew labels', () => {
+  it('renders StrengthBadge with a distinct semantic tone and label for each level', () => {
     const { container } = render(
       <div>
         <StrengthBadge level="strong" />
@@ -61,12 +61,12 @@ describe('Design System & Infrastructure Guards (Milestone 1)', () => {
     expect(screen.getByText('נמוך')).toBeInTheDocument();
 
     const badges = container.querySelectorAll('span.inline-flex');
-    expect(badges[0].className).toContain('bg-[#F0FDF4]');
-    expect(badges[0].className).toContain('text-[#15803D]');
-    expect(badges[1].className).toContain('bg-[#FFFBEB]');
-    expect(badges[1].className).toContain('text-[#B45309]');
-    expect(badges[2].className).toContain('bg-[#F1F5F9]');
-    expect(badges[2].className).toContain('text-[#475569]');
+    expect(badges[0].className).toContain('bg-success-soft');
+    expect(badges[0].className).toContain('text-success-ink');
+    expect(badges[1].className).toContain('bg-warning-soft');
+    expect(badges[1].className).toContain('text-warning-ink');
+    expect(badges[2].className).toContain('bg-panel');
+    expect(badges[2].className).toContain('text-ink-secondary');
   });
 
   it('opens InfoPopover helper content when clicked', async () => {
