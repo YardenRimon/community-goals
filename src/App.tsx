@@ -55,7 +55,7 @@ function AppLayout() {
   return (
     <AppShell connection={connection}>
       {googleError && !user ? (
-        <p role="alert" className="mx-auto mb-4 max-w-md rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        <p role="alert" className="mx-auto mb-4 max-w-md rounded-lg border border-danger-border bg-danger-soft p-3 text-sm text-danger-ink">
           ההתחברות עם Google לא הושלמה. אפשר לנסות שוב או לקבל קוד במייל.
         </p>
       ) : null}

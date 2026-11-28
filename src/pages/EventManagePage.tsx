@@ -924,19 +924,19 @@ function EventManage() {
       </div>
 
       {toastMsg ? (
-        <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-sm font-medium text-[#15803D]">
+        <div className="rounded-xl border border-success-border bg-success-soft px-4 py-2.5 text-sm font-medium text-success-ink">
           {toastMsg}
         </div>
       ) : null}
 
       {loadError ? (
-        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-ink">
           {loadError}
           <Button variant="outline" onClick={() => void loadAll()}>נסה שוב</Button>
         </div>
       ) : null}
       {errorMsg ? (
-        <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-sm text-[#B91C1C]">
+        <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft px-4 py-2.5 text-sm text-danger-ink">
           {errorMsg}
         </div>
       ) : null}
@@ -951,14 +951,14 @@ function EventManage() {
             <>
               <Tabs.Trigger
                 value="tables"
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-primary data-[state=active]:text-on-canopy"
               >
                 <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>שולחנות וקודי גישה ({tables.length})</span>
               </Tabs.Trigger>
               <Tabs.Trigger
                 value="participants"
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-primary data-[state=active]:text-on-canopy"
               >
                 <Users className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>משתתפים והרשאות ({participants.length})</span>
@@ -968,7 +968,7 @@ function EventManage() {
 
           <Tabs.Trigger
             value="stage4"
-            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-primary data-[state=active]:text-on-canopy"
           >
             <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>שלב 4 – איחוד בין הקבוצות ({computedInterGoals.length})</span>
@@ -977,7 +977,7 @@ function EventManage() {
           {canManageEvent ? (
             <Tabs.Trigger
               value="settings"
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-[#1D4ED8] data-[state=active]:text-[#FFFFFF]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-primary data-[state=active]:text-on-canopy"
             >
               <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               <span>הגדרות אירוע</span>
@@ -1079,7 +1079,7 @@ function EventManage() {
                                 setEditingTableId(table.id);
                                 setEditingTableName(table.name);
                               }}
-                              className="text-ink-secondary hover:text-[#1D4ED8]"
+                              className="text-ink-secondary hover:text-action-primary"
                               aria-label="עריכת שם שולחן"
                             >
                               <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -1155,7 +1155,7 @@ function EventManage() {
                             void handleDeleteTable(table);
                           }}
                         >
-                          <Trash2 className="h-4 w-4 text-[#B91C1C]" strokeWidth={1.75} aria-hidden="true" />
+                          <Trash2 className="h-4 w-4 text-danger-ink" strokeWidth={1.75} aria-hidden="true" />
                         </Button>
                       ) : null}
                     </div>
@@ -1412,7 +1412,7 @@ function EventManage() {
                                 void handleRemoveEventManager(m.id);
                               }}
                             >
-                              <Trash2 className="h-4 w-4 text-[#B91C1C]" strokeWidth={1.75} aria-hidden="true" />
+                              <Trash2 className="h-4 w-4 text-danger-ink" strokeWidth={1.75} aria-hidden="true" />
                             </Button>
                           ) : null}
                         </div>
@@ -1454,9 +1454,9 @@ function EventManage() {
                         return (
                           <div
                             key={g.id}
-                            className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/40 p-3 space-y-2"
+                            className="rounded-xl border border-action-border bg-action-soft/40 p-3 space-y-2"
                           >
-                            <div className="flex items-center justify-between text-xs text-[#1D4ED8] font-medium">
+                            <div className="flex items-center justify-between text-xs text-action-primary font-medium">
                               <span>{tbl?.name ?? 'שולחן'}</span>
                             </div>
                             <p className="text-[15px] font-medium text-ink-primary">{g.title}</p>
@@ -1550,7 +1550,7 @@ function EventManage() {
                           className="rounded-xl border border-border-subtle p-3 space-y-2"
                         >
                           <div className="flex items-center justify-between text-xs text-ink-secondary">
-                            <span className="font-medium text-[#1D4ED8]">{info?.tableName}</span>
+                            <span className="font-medium text-action-primary">{info?.tableName}</span>
                             <span>
                               {info?.pointsEarned ?? 0} נק׳ • {info?.votersCount ?? 0} מצביעים
                             </span>
@@ -1710,7 +1710,7 @@ function EventManage() {
                                 className="rounded-lg border border-border-subtle bg-surface p-2.5 space-y-2"
                               >
                                 <div className="flex items-center justify-between text-xs text-ink-secondary">
-                                  <span className="font-medium text-[#1D4ED8]">{c.tableName}</span>
+                                  <span className="font-medium text-action-primary">{c.tableName}</span>
                                   <span>
                                     {c.pointsEarned} נק׳ • {c.votersCount} מצביעים
                                   </span>
@@ -1794,7 +1794,7 @@ function EventManage() {
                       required
                     />
                     {eventDateLocked ? (
-                      <p className="text-[13px] text-slate-600">אפשר לשנות תאריך רק באירוע שעוד לא התקיים ושהתוצאות שלו טרם פורסמו.</p>
+                      <p className="text-[13px] text-ink-secondary">אפשר לשנות תאריך רק באירוע שעוד לא התקיים ושהתוצאות שלו טרם פורסמו.</p>
                     ) : null}
                   </div>
 
@@ -1804,7 +1804,7 @@ function EventManage() {
                       <select
                         value={settingsDraft.status ?? eventRow.status}
                         onChange={(e) => changeSetting('status', e.target.value as EventStatus)}
-                        className="min-h-11 w-full rounded-lg border border-slate-400 bg-surface px-3 text-[16px]"
+                        className="min-h-11 w-full rounded-lg border border-border-control bg-surface px-3 text-[16px]"
                       >
                         <option value="draft">טיוטה</option>
                         <option value="active">פעיל</option>
@@ -1863,8 +1863,8 @@ function EventManage() {
                   </div>
                 </fieldset>
 
-                {settingsError ? <p role="alert" className="text-sm text-red-800">{settingsError}</p> : null}
-                <div role="status" className="text-sm text-slate-600">
+                {settingsError ? <p role="alert" className="text-sm text-danger-ink">{settingsError}</p> : null}
+                <div role="status" className="text-sm text-ink-secondary">
                   {settingsBaseline && settingKeys.some((key) => key in settingsDraft && settingsBaseline[key] !== eventRow[key])
                     ? 'הגדרה שערכת השתנתה בשרת. כדי לבדוק את הערכים המעודכנים, אפשר לבטל את העריכה ולהתחיל שוב.'
                     : settingsBaseline ? 'יש שינויים שטרם נשמרו.' : null}

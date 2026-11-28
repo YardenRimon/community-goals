@@ -224,7 +224,7 @@ function EventLobby() {
         { label: eventRow.status === 'locked' ? 'תוצאות האירוע' : 'המתנה לשיבוץ לשולחן' },
       ]} />
       {loadError ? (
-        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-ink">
           לא הצלחנו לעדכן את השיבוץ לשולחן.
           <Button variant="outline" onClick={() => void loadLobby()}>נסה שוב</Button>
         </div>
@@ -243,8 +243,8 @@ function EventLobby() {
         </CardHeader>
         <CardContent className="space-y-4">
           {participantRow?.table_id ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] p-4">
-              <div className="flex items-center gap-2 text-sm font-medium text-[#15803D]">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success-border bg-success-soft p-4">
+              <div className="flex items-center gap-2 text-sm font-medium text-success-ink">
                 <CheckCircle2 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                 <span>שובצת לשולחן עבודה</span>
               </div>
@@ -253,8 +253,8 @@ function EventLobby() {
               </Button>
             </div>
           ) : eventRow.status !== 'locked' ? (
-            <div className="flex items-start gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-4">
-              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
+            <div className="flex items-start gap-3 rounded-xl border border-action-border bg-action-soft p-4">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
               <div className="space-y-1">
                 <div className="text-sm font-semibold text-ink-primary">
                   ממתין לשיבוץ לשולחן עבודה
@@ -289,7 +289,7 @@ function EventLobby() {
           ) : null}
 
           {errorMsg ? (
-            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
+            <div className="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-ink">
               {errorMsg}
             </div>
           ) : null}
@@ -325,7 +325,7 @@ function EventLobby() {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Lock className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
+              <Lock className="h-5 w-5 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
               <CardTitle>היעדים האחודים של האירוע ({finalGoals.length})</CardTitle>
             </div>
             <CardDescription>

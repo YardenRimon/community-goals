@@ -184,7 +184,7 @@ export function JoinPage() {
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
+              <QrCode className="h-5 w-5 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
               <CardTitle>{preview.event_title}</CardTitle>
             </div>
             <StatusBadge tone="primary">{TARGET_ROLE_LABELS[preview.target_type]}</StatusBadge>
@@ -198,7 +198,7 @@ export function JoinPage() {
         {user && profile?.name_confirmed ? (
           <CardContent className="space-y-3">
             {joinError ? (
-              <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
+              <div className="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-ink">
                 {joinError}
               </div>
             ) : (
@@ -229,7 +229,7 @@ export function JoinPage() {
                 onClick={() => setAuthTab('quick')}
                 className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
                   authTab === 'quick'
-                    ? 'bg-[#1D4ED8] text-[#FFFFFF]'
+                    ? 'bg-action-primary text-on-canopy'
                     : 'text-ink-secondary hover:text-ink-primary'
                 }`}
               >
@@ -240,7 +240,7 @@ export function JoinPage() {
                 onClick={() => setAuthTab('account')}
                 className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
                   authTab === 'account'
-                    ? 'bg-[#1D4ED8] text-[#FFFFFF]'
+                    ? 'bg-action-primary text-on-canopy'
                     : 'text-ink-secondary hover:text-ink-primary'
                 }`}
               >
@@ -270,7 +270,7 @@ export function JoinPage() {
                     autoFocus
                   />
                   {guestError ? (
-                    <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
+                    <div className="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-ink">
                       {guestError}
                     </div>
                   ) : null}

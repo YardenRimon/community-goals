@@ -43,7 +43,7 @@ export function CompactGoalRow({
     <div
       className={cn(
         'rounded-xl border bg-surface transition-colors',
-        isExpanded ? 'border-[#1D4ED8]/40' : 'border-border-subtle',
+        isExpanded ? 'border-action-primary/40' : 'border-border-subtle',
         className,
       )}
     >
@@ -58,7 +58,7 @@ export function CompactGoalRow({
             onClick={handleToggle}
             className={cn(
               'flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg text-right',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-primary focus-visible:ring-offset-2',
             )}
           >
             <span className="min-w-0 flex-1 text-[15px] font-medium leading-[1.5] text-ink-primary">
@@ -72,7 +72,7 @@ export function CompactGoalRow({
               <ChevronDown
                 className={cn(
                   'h-[18px] w-[18px] shrink-0 text-ink-secondary transition-transform duration-150',
-                  isExpanded && 'rotate-180 text-[#1D4ED8]',
+                  isExpanded && 'rotate-180 text-action-primary',
                 )}
                 strokeWidth={1.75}
                 aria-hidden="true"

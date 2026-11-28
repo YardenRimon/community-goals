@@ -209,13 +209,13 @@ export function HomePage({
           <div className="flex items-center gap-2">
             {connection.status === 'connected' ? (
               <CheckCircle2
-                className="h-[18px] w-[18px] text-[#15803D]"
+                className="h-[18px] w-[18px] text-success-ink"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
             ) : (
               <Database
-                className="h-[18px] w-[18px] text-[#1D4ED8]"
+                className="h-[18px] w-[18px] text-action-primary"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
@@ -247,7 +247,7 @@ export function HomePage({
             return (
               <Card key={stage.step}>
                 <CardContent className="flex items-start gap-3 p-4">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1D4ED8]">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-action-soft text-action-primary">
                     <IconComponent className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   </div>
                   <div className="space-y-1">
@@ -409,7 +409,7 @@ export function HomePage({
                         key={author.name}
                         className="rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-ink-primary"
                       >
-                        <span className="font-medium text-[#1D4ED8]">{author.name}: </span>
+                        <span className="font-medium text-action-primary">{author.name}: </span>
                         <span>{author.original}</span>
                       </div>
                     ))}

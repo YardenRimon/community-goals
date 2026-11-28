@@ -20,17 +20,17 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
 
   return (
     <div className="min-h-screen bg-page text-ink-primary">
-      <header className="border-b border-blue-950 bg-[#172B4D] text-white print:hidden">
+      <header className="border-b-[3px] border-clay bg-canopy text-on-canopy print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5 text-white hover:opacity-90">
-            <img src={`${import.meta.env.BASE_URL}brand/mark.svg`} alt="" width={36} height={36} />
-            <span className="text-base font-semibold text-white">יעדים קהילתיים</span>
+          <Link to="/" className="flex items-center gap-2.5 text-on-canopy hover:opacity-90">
+            <img src={`${import.meta.env.BASE_URL}brand/mark.svg?v=2`} alt="" width={38} height={38} className="rounded-[10px] ring-1 ring-on-canopy/15" />
+            <span className="text-base font-semibold text-on-canopy">יעדים קהילתיים</span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
             {user && profile ? (
               <div className="flex items-center flex-wrap gap-2">
-                <div className="break-words text-sm font-medium text-white">
+                <div className="break-words text-sm font-medium text-on-canopy">
                   {profile.display_name_he}
                 </div>
                 {roleBadgeLabel ? (
@@ -63,7 +63,7 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
 
       <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6">
         {connection.status !== 'connected' ? (
-          <div role="status" className="mb-4 flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          <div role="status" className="mb-4 flex items-center gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-ink">
             <AlertCircle className="size-5 shrink-0" aria-hidden="true" />
             יש קושי להתחבר למערכת כרגע. אפשר לרענן את העמוד ולנסות שוב.
           </div>

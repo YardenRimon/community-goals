@@ -748,20 +748,20 @@ function TableWorkspace() {
       </div>
 
       {toastMsg ? (
-        <div className="rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-2.5 text-sm font-medium text-[#15803D]">
+        <div className="rounded-xl border border-success-border bg-success-soft px-4 py-2.5 text-sm font-medium text-success-ink">
           {toastMsg}
         </div>
       ) : null}
 
       {loadError ? (
-        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-ink">
           {loadError}
           <Button variant="outline" onClick={() => void loadWorkspace()}>נסה שוב</Button>
         </div>
       ) : null}
 
       {errorMsg ? (
-        <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-sm text-[#B91C1C]">
+        <div role="alert" className="rounded-xl border border-danger-border bg-danger-soft px-4 py-2.5 text-sm text-danger-ink">
           {errorMsg}
         </div>
       ) : null}
@@ -1049,10 +1049,10 @@ function TableWorkspace() {
                         }}
                         className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm transition ${
                           isTurn
-                            ? 'border-[#1D4ED8] bg-[#1D4ED8] font-medium text-[#FFFFFF]'
+                            ? 'border-action-primary bg-action-primary font-medium text-on-canopy'
                             : doneRound
-                              ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
-                              : 'border-border-subtle bg-surface text-ink-primary hover:border-[#1D4ED8]'
+                              ? 'border-success-border bg-success-soft text-success-ink'
+                              : 'border-border-subtle bg-surface text-ink-primary hover:border-action-primary'
                         }`}
                       >
                         <span>{getParticipantName(p)}</span>
@@ -1068,7 +1068,7 @@ function TableWorkspace() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* ימין: תיבת הצעה לאיחוד יעדים + היעדים הפרטיים שלי */}
             <div className="space-y-4 lg:col-span-6">
-              <Card className={proposalGoals.length > 0 ? 'border-[#1D4ED8]' : ''}>
+              <Card className={proposalGoals.length > 0 ? 'border-action-primary' : ''}>
                 <CardHeader>
                   <CardTitle>הצעה לאיחוד יעדים ({proposalGoals.length})</CardTitle>
                   <CardDescription>
@@ -1091,9 +1091,9 @@ function TableWorkspace() {
                         return (
                           <div
                             key={pg.id}
-                            className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/50 p-3 space-y-2"
+                            className="rounded-xl border border-action-border bg-action-soft/50 p-3 space-y-2"
                           >
-                            <div className="text-xs font-medium text-[#1D4ED8]">
+                            <div className="text-xs font-medium text-action-primary">
                               {author ? getParticipantName(author) : 'משתתף'}
                               {pg.is_proposal_starter ? ' • פתח את ההצעה' : ' • צורף כדומה'}
                             </div>
@@ -1351,7 +1351,7 @@ function TableWorkspace() {
                                   className="rounded-lg border border-border-subtle bg-surface p-2.5 space-y-2"
                                 >
                                   <div className="text-sm text-ink-primary">
-                                    <span className="font-medium text-[#1D4ED8]">
+                                    <span className="font-medium text-action-primary">
                                       {author ? getParticipantName(author) : 'משתתף'}:{' '}
                                     </span>
                                     <span>{mr.content}</span>
@@ -1450,7 +1450,7 @@ function TableWorkspace() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {rankedResults.hasTieAtCutoff ? (
-                  <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 text-sm text-[#B45309]">
+                  <div className="rounded-xl border border-warning-border bg-warning-soft px-3.5 py-2.5 text-sm text-warning-ink">
                     זוהה תיקו בדירוג סביב המקום ה-{eventRow.advancing_goals_per_group}. באפשרותך לסמן
                     ידנית אילו מהיעדים שבתיקו עולים לשלב 4.
                   </div>
@@ -1528,7 +1528,7 @@ function TableWorkspace() {
             <Card className={isFacilitator ? '' : 'mx-auto max-w-2xl'}>
               <CardHeader>
                 <div className="flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
+                  <BarChart3 className="h-5 w-5 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
                   <CardTitle>
                     {tableRow.voting_locked
                       ? 'תוצאות ההצבעה בשולחן'

@@ -369,11 +369,11 @@ export function DashboardPage({
     <div className="space-y-5">
       {/* התראת עדכון סכמת SQL במידת הצורך */}
       {connection.status !== 'connected' ? (
-        <Card className="border-[#FDE68A] bg-[#FFFBEB]">
+        <Card className="border-warning-border bg-warning-soft">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Database className="h-5 w-5 text-[#B45309]" strokeWidth={1.75} aria-hidden="true" />
+                <Database className="h-5 w-5 text-warning-ink" strokeWidth={1.75} aria-hidden="true" />
                 <CardTitle>נדרשת השלמת הגדרת בסיס הנתונים (Migration 0002)</CardTitle>
               </div>
               <Button
@@ -386,7 +386,7 @@ export function DashboardPage({
                 <span>בדיקה חוזרת</span>
               </Button>
             </div>
-            <CardDescription className="text-[#92400E]">{connection.message}</CardDescription>
+            <CardDescription className="text-warning-ink">{connection.message}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
             <Button
@@ -408,7 +408,7 @@ export function DashboardPage({
                 </>
               )}
             </Button>
-            <span className="text-sm text-[#92400E]">
+            <span className="text-sm text-warning-ink">
               הדבק והרץ ב-Supabase SQL Editor ולאחר מכן לחץ על &quot;בדיקה חוזרת&quot;.
             </span>
           </CardContent>
@@ -420,7 +420,7 @@ export function DashboardPage({
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
+              <KeyRound className="h-5 w-5 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
               <CardTitle>הצטרפות באמצעות קוד גישה</CardTitle>
             </div>
             <CardDescription>
@@ -443,7 +443,7 @@ export function DashboardPage({
                 <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
               </Button>
             </form>
-            {joinError ? <p className="text-sm text-[#B91C1C]">{joinError}</p> : null}
+            {joinError ? <p className="text-sm text-danger-ink">{joinError}</p> : null}
           </CardContent>
         </Card>
       ) : null}
@@ -518,7 +518,7 @@ export function DashboardPage({
           </div>
 
           {adminError ? (
-            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
+            <div className="rounded-lg border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger-ink">
               {adminError}
             </div>
           ) : null}
@@ -528,7 +528,7 @@ export function DashboardPage({
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
+                  <Building2 className="h-5 w-5 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
                   <CardTitle>הקמת ארגון או קהילה</CardTitle>
                 </div>
                 <CardDescription>
@@ -567,7 +567,7 @@ export function DashboardPage({
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
-                  <FolderPlus className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
+                  <FolderPlus className="h-5 w-5 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
                   <CardTitle>פתיחת אירוע חדש לארגון</CardTitle>
                 </div>
                 <CardDescription>
@@ -646,7 +646,7 @@ export function DashboardPage({
             </CardHeader>
             <CardContent className="space-y-3">
               {organizations.map((org) => (
-                <div key={org.id} className="rounded-lg border border-slate-200 p-3">
+                <div key={org.id} className="rounded-lg border border-border-subtle p-3">
                   {editingOrganization?.id === org.id ? (
                     <form className="space-y-2" onSubmit={handleSaveOrganization}>
                       <Input
@@ -670,7 +670,7 @@ export function DashboardPage({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-sm font-medium">{org.name}</p>
-                        {org.notes ? <p className="text-sm text-slate-600">{org.notes}</p> : null}
+                        {org.notes ? <p className="text-sm text-ink-secondary">{org.notes}</p> : null}
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <Button size="sm" variant="outline" onClick={() => setEditingOrganization(org)}>ערוך ארגון</Button>
@@ -687,7 +687,7 @@ export function DashboardPage({
                 </div>
               ))}
               {!dataLoading && organizations.length === 0 ? (
-                <p className="text-sm text-slate-600">עדיין לא הוקמו ארגונים.</p>
+                <p className="text-sm text-ink-secondary">עדיין לא הוקמו ארגונים.</p>
               ) : null}
             </CardContent>
           </Card>
@@ -786,7 +786,7 @@ export function DashboardPage({
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
+                  <Users className="h-5 w-5 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
                   <CardTitle>משתמשי מערכת רשומים ({allProfiles.length})</CardTitle>
                 </div>
                 <CardDescription>

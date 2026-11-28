@@ -37,7 +37,7 @@ export function AccessShareModal({ open, onClose, title, subtitle, code, joinUrl
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/45 p-4 print:hidden">
+        <Dialog.Overlay className="fixed inset-0 z-50 overflow-y-auto bg-fog/45 p-4 print:hidden">
           <Dialog.Content
             className="mx-auto my-3 w-full max-w-md space-y-4 rounded-xl bg-surface p-4 shadow-xl sm:my-10 sm:p-5"
             onOpenAutoFocus={() => {

@@ -17,18 +17,18 @@ const strengthConfig: Record<
 > = {
   strong: {
     label: 'חזק',
-    containerClass: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
-    dotClass: 'bg-[#15803D]',
+    containerClass: 'bg-success-soft text-success-ink border-success-border',
+    dotClass: 'bg-success-ink',
   },
   medium: {
     label: 'בינוני',
-    containerClass: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
-    dotClass: 'bg-[#B45309]',
+    containerClass: 'bg-warning-soft text-warning-ink border-warning-border',
+    dotClass: 'bg-warning-ink',
   },
   low: {
     label: 'נמוך',
-    containerClass: 'bg-[#F1F5F9] text-[#475569] border-[#E2E8F0]',
-    dotClass: 'bg-[#475569]',
+    containerClass: 'bg-panel text-ink-secondary border-border-subtle',
+    dotClass: 'bg-ink-secondary',
   },
 };
 

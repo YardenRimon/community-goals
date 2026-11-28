@@ -13,15 +13,15 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-action-primary text-white border border-transparent hover:bg-action-primary-hover active:bg-[#1E3A8A]',
+    'bg-action-primary text-on-canopy border border-transparent hover:bg-action-primary-hover active:bg-action-primary-pressed disabled:border-action-border disabled:bg-action-soft disabled:text-ink-secondary disabled:opacity-100',
   secondary:
-    'bg-panel text-ink-primary border border-border-subtle hover:bg-[#E2E8F0]/70',
+    'bg-panel text-ink-primary border border-border-subtle hover:bg-page',
   outline:
-    'bg-surface text-ink-primary border border-border-control hover:bg-page hover:border-[#CBD5E1]',
+    'bg-surface text-walnut border border-border-control hover:bg-panel hover:border-walnut',
   ghost:
     'bg-transparent text-ink-secondary border border-transparent hover:bg-panel hover:text-ink-primary',
   danger:
-    'bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] hover:bg-[#FEE2E2]',
+    'bg-danger-soft text-danger-ink border border-danger-border hover:bg-danger-hover',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -53,7 +53,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={isDisabled}
         className={cn(
           'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F8FAFC]',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
           'disabled:pointer-events-none disabled:opacity-50',
           variantClasses[variant],
           sizeClasses[size],

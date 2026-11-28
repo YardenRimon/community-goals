@@ -42,7 +42,7 @@ export function ConfirmNameModal() {
   return (
     <Dialog.Root open>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/45 p-4">
+        <Dialog.Overlay className="fixed inset-0 z-50 overflow-y-auto bg-fog/45 p-4">
           <Dialog.Content
             className="mx-auto my-4 w-full max-w-md rounded-xl bg-surface shadow-lg sm:my-12"
             onEscapeKeyDown={(event) => event.preventDefault()}
