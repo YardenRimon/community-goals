@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { DirectionProvider } from '@radix-ui/react-direction';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { ConfirmNameModal } from '@/components/auth/ConfirmNameModal';
 import { AppShell } from '@/components/layout/AppShell';
 import { TooltipProvider } from '@/components/ui';
-import { AuthProvider } from '@/lib/authContext';
+import { AuthProvider, useAuth } from '@/lib/authContext';
 import { isSupabaseConfigured } from '@/lib/env';
+import { consumeGoogleRedirect } from '@/lib/googleOAuth';
 import { checkSupabaseConnection, type SupabaseConnectionResult } from '@/lib/supabase';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { EventLobbyPage } from '@/pages/EventLobbyPage';
@@ -15,6 +16,9 @@ import { PrintQrPage } from '@/pages/PrintQrPage';
 import { TableWorkspacePage } from '@/pages/TableWorkspacePage';
 
 function AppLayout() {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+  const [googleError, setGoogleError] = React.useState(false);
   const [connection, setConnection] = React.useState<SupabaseConnectionResult>(() => ({
     status: isSupabaseConfigured ? 'connected' : 'unconfigured',
     message: isSupabaseConfigured
@@ -37,8 +41,23 @@ function AppLayout() {
     void runConnectionCheck();
   }, [runConnectionCheck]);
 
+  React.useEffect(() => {
+    if (loading) return;
+    // Supabase consumes the session fragment before we restore the HashRouter route.
+    const result = consumeGoogleRedirect(new URL(window.location.href));
+    if (!result) return;
+    window.history.replaceState(window.history.state, '', result.url);
+    setGoogleError(!user);
+    navigate(result.path, { replace: true, state: { returnedFromGoogle: true } });
+  }, [loading, navigate, user]);
+
   return (
     <AppShell connection={connection}>
+      {googleError && !user ? (
+        <p role="alert" className="mx-auto mb-4 max-w-md rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          ההתחברות עם Google לא הושלמה. אפשר לנסות שוב או לקבל קוד במייל.
+        </p>
+      ) : null}
       <ConfirmNameModal />
       <Routes>
         <Route

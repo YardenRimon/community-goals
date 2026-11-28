@@ -1,6 +1,7 @@
 import * as React from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { getEnabledAuthProviders, supabase, type AuthProviders } from '@/lib/supabase';
+import { prepareGoogleRedirect } from '@/lib/googleOAuth';
 import type { Database } from '@/types/database';
 
 export type ProfileRow = Database['public']['Tables']['profiles']['Row'];
@@ -216,7 +217,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (redirectHash?: string): Promise<AuthActionResult> => {
       if (!supabase) return { ok: false, error: 'חיבור Supabase אינו מוגדר.' };
       const base = `${window.location.origin}${import.meta.env.BASE_URL || '/community-goals/'}`;
-      const redirectTo = redirectHash ? `${base}${redirectHash}` : base;
+      let redirectTo: string;
+      try {
+        redirectTo = prepareGoogleRedirect(base, redirectHash).href;
+      } catch {
+        return { ok: false, error: 'הדפדפן לא שמר את קישור ההצטרפות. אפשר להתחבר במייל או לפתוח את הקישור בדפדפן הרגיל.' };
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo },
@@ -249,10 +255,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
       if (data.user) {
-        await supabase
+        const { error: profileError } = await supabase
           .from('profiles')
           .update({ display_name_he: cleanName, name_confirmed: true })
           .eq('id', data.user.id);
+        if (profileError) {
+          await refreshProfile();
+          return { ok: false, error: 'הכניסה הצליחה. אשר את שמך כדי להשלים את ההצטרפות.' };
+        }
       }
       await refreshProfile();
       return { ok: true };
