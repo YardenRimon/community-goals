@@ -791,7 +791,7 @@ function TableWorkspace() {
               </div>
 
               {manualParticipants.length > 0 ? (
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                   <span className="text-xs font-medium text-ink-secondary">פועל בשם:</span>
                   <select
                     value={actingParticipant?.id ?? ''}

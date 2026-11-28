@@ -34,3 +34,17 @@ it('accepts a pasted eight-digit code with spaces and preserves the leading zero
   await user.click(screen.getByRole('button', { name: 'שינוי כתובת' }));
   expect(screen.getByRole('textbox', { name: 'כתובת מייל' })).toHaveValue('test@example.com');
 });
+
+it('pastes digits from the clipboard on request without submitting the form', async () => {
+  const user = userEvent.setup();
+  render(<AuthCard />);
+  await user.type(screen.getByRole('textbox', { name: 'כתובת מייל' }), 'test@example.com');
+  await user.click(screen.getByRole('button', { name: 'שליחת קוד למייל' }));
+  const field = await screen.findByRole('textbox', { name: 'קוד כניסה' });
+
+  await navigator.clipboard.writeText(' 0123 4567 ');
+  await user.click(screen.getByRole('button', { name: 'הדבקת קוד' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('הקוד הודבק.');
+  expect(field).toHaveValue('01234567');
+  expect(auth.verifyEmailOtp).not.toHaveBeenCalled();
+});

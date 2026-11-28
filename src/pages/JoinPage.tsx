@@ -182,7 +182,7 @@ export function JoinPage() {
       ]} />
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <QrCode className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
               <CardTitle>{preview.event_title}</CardTitle>

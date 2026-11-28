@@ -49,6 +49,12 @@
     color: var(--color-ink-primary);
     font-size: 0.875rem;
     line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  select {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   button:not(:disabled),
