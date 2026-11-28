@@ -147,11 +147,9 @@ export function EventManagePage() {
         { data: vts },
         { data: iGoals },
       ] = await Promise.all([
-        supabase.from('events').select('*').eq('id', eventId).maybeSingle(),
+        supabase.rpc('read_events', { p_event_id: eventId }).maybeSingle(),
         supabase
-          .from('event_tables')
-          .select('*')
-          .eq('event_id', eventId)
+          .rpc('read_event_tables', { p_event_id: eventId })
           .order('table_number', { ascending: true }),
         supabase
           .from('event_participants')

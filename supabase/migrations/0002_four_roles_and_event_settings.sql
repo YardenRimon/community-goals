@@ -313,6 +313,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
 declare
   v_user_id uuid := auth.uid();
   v_is_anon boolean := coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false);

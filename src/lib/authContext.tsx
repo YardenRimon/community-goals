@@ -17,10 +17,8 @@ interface AuthContextValue {
   user: User | null;
   profile: ProfileRow | null;
   isAnonymous: boolean;
-  hasSuperAdmin: boolean;
   loading: boolean;
   refreshProfile: () => Promise<void>;
-  refreshHasSuperAdmin: () => Promise<boolean>;
   signInWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
   signUpWithPassword: (
     email: string,
@@ -32,7 +30,6 @@ interface AuthContextValue {
   signInWithGoogle: (redirectHash?: string) => Promise<AuthActionResult>;
   signInQuickGuest: (displayNameHe: string) => Promise<AuthActionResult>;
   confirmDisplayNameHe: (displayNameHe: string) => Promise<AuthActionResult>;
-  claimInitialSuperAdmin: () => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
 }
 
@@ -64,7 +61,6 @@ function translateAuthError(message: string): string {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = React.useState<Session | null>(null);
   const [profile, setProfile] = React.useState<ProfileRow | null>(null);
-  const [hasSuperAdmin, setHasSuperAdmin] = React.useState<boolean>(true);
   const [loading, setLoading] = React.useState<boolean>(true);
 
   const loadProfileForUser = React.useCallback(async (userId: string) => {
@@ -77,17 +73,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(data ?? null);
   }, []);
 
-  const refreshHasSuperAdmin = React.useCallback(async (): Promise<boolean> => {
-    if (!supabase) return true;
-    const { data, error } = await supabase.rpc('has_any_super_admin');
-    if (error) {
-      return true;
-    }
-    const exists = Boolean(data);
-    setHasSuperAdmin(exists);
-    return exists;
-  }, []);
-
   const refreshProfile = React.useCallback(async () => {
     if (!supabase) return;
     const { data } = await supabase.auth.getSession();
@@ -98,8 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else {
       setProfile(null);
     }
-    await refreshHasSuperAdmin();
-  }, [loadProfileForUser, refreshHasSuperAdmin]);
+  }, [loadProfileForUser]);
 
   React.useEffect(() => {
     if (!supabase) {
@@ -118,7 +102,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (currentSession?.user) {
         await loadProfileForUser(currentSession.user.id);
       }
-      await refreshHasSuperAdmin();
       if (mounted) {
         setLoading(false);
       }
@@ -133,14 +116,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         setProfile(null);
       }
-      void refreshHasSuperAdmin();
     });
 
     return () => {
       mounted = false;
       listener.subscription.unsubscribe();
     };
-  }, [loadProfileForUser, refreshHasSuperAdmin]);
+  }, [loadProfileForUser]);
 
   const user = session?.user ?? null;
   const isAnonymous = Boolean(user?.is_anonymous);
@@ -284,14 +266,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [refreshProfile, user],
   );
 
-  const claimInitialSuperAdmin = React.useCallback(async (): Promise<AuthActionResult> => {
-    if (!supabase) return { ok: false, error: 'חיבור Supabase אינו מוגדר.' };
-    const { error } = await supabase.rpc('claim_initial_super_admin');
-    if (error) return { ok: false, error: error.message };
-    await refreshProfile();
-    return { ok: true };
-  }, [refreshProfile]);
-
   const signOut = React.useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -305,10 +279,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       profile,
       isAnonymous,
-      hasSuperAdmin,
       loading,
       refreshProfile,
-      refreshHasSuperAdmin,
       signInWithPassword,
       signUpWithPassword,
       sendEmailOtp,
@@ -316,7 +288,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signInQuickGuest,
       confirmDisplayNameHe,
-      claimInitialSuperAdmin,
       signOut,
     }),
     [
@@ -324,10 +295,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       profile,
       isAnonymous,
-      hasSuperAdmin,
       loading,
       refreshProfile,
-      refreshHasSuperAdmin,
       signInWithPassword,
       signUpWithPassword,
       sendEmailOtp,
@@ -335,7 +304,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithGoogle,
       signInQuickGuest,
       confirmDisplayNameHe,
-      claimInitialSuperAdmin,
       signOut,
     ],
   );
