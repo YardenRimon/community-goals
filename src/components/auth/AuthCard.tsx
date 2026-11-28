@@ -43,6 +43,7 @@ export function AuthCard({
   const [busy, setBusy] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [infoMsg, setInfoMsg] = React.useState<string | null>(null);
+  const otpInputId = React.useId();
 
   async function handlePasswordSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -93,7 +94,7 @@ export function AuthCard({
         return;
       }
       setOtpSent(true);
-      setInfoMsg('שלחנו קוד אימות בן 6 ספרות לכתובת האימייל שלך.');
+      setInfoMsg('שלחנו קוד אימות לכתובת האימייל שלך.');
     } finally {
       setBusy(false);
     }
@@ -275,14 +276,16 @@ export function AuthCard({
             ) : (
               <form onSubmit={handleVerifyOtp} className="space-y-3">
                 <div className="space-y-1">
-                  <label className="block text-sm font-medium text-[#0F172A]">
-                    קוד בן 6 ספרות שנשלח אל {email}
+                  <label htmlFor={otpInputId} className="block text-sm font-medium text-[#0F172A]">
+                    קוד האימות שנשלח אל {email}
                   </label>
                   <Input
+                    id={otpInputId}
                     dir="ltr"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="123456"
                   />
                 </div>
                 <Button type="submit" className="w-full" loading={busy}>
