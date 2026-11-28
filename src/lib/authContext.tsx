@@ -227,7 +227,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo },
+        options: { redirectTo, queryParams: { prompt: 'select_account' } },
       });
       if (error) return { ok: false, error: translateAuthError(error.message) };
       return { ok: true };
