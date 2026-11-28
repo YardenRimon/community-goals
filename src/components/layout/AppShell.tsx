@@ -22,8 +22,12 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
     <div className="min-h-screen bg-page text-ink-primary">
       <header className="border-b-[3px] border-clay bg-canopy text-on-canopy print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-2.5 text-on-canopy hover:opacity-90">
-            <img src={`${import.meta.env.BASE_URL}brand/mark.svg?v=2`} alt="" width={38} height={38} className="rounded-[10px] ring-1 ring-on-canopy/15" />
+          <Link
+            to="/"
+            aria-label="יעדים קהילתיים – דף הבית"
+            className="flex items-center gap-2.5 text-on-canopy hover:opacity-90"
+          >
+            <img src={`${import.meta.env.BASE_URL}brand/mark.svg?v=3`} alt="" width={38} height={38} className="rounded-[10px] ring-1 ring-on-canopy/15" />
             <span className="text-base font-semibold text-on-canopy">יעדים קהילתיים</span>
           </Link>
 

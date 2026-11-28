@@ -12,7 +12,16 @@ header nav, main, footer {
   margin-inline: auto;
 }
 header nav, footer { padding-block: 1rem; }
-header a { color: white; }
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .625rem;
+  color: #fff7ea;
+  font-weight: 600;
+  text-decoration: none;
+}
+.brand-link:hover { text-decoration: underline; }
+.brand-link img { border-radius: 10px; outline: 1px solid #fff7ea26; }
 a { color: #265942; text-underline-offset: .18em; }
 main {
   margin-block: 1.5rem;

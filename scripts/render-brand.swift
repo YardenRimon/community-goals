@@ -12,33 +12,16 @@ let forest = color(0x20372E)
 let markGreen = color(0x34634B)
 let ivory = color(0xFFF7EA)
 let clay = color(0xAE704D)
-let dot = color(0xE8B286)
 let ink = color(0x242B23)
+let markImage = NSImage(contentsOfFile: "public/brand/mark.svg")!
 
 func mark(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat, rounded: Bool = true) {
-    NSGraphicsContext.saveGraphicsState()
-    (AffineTransform(translationByX: x, byY: y) as NSAffineTransform).concat()
-    (AffineTransform(scale: size / 64) as NSAffineTransform).concat()
-
-    markGreen.setFill()
-    NSBezierPath(roundedRect: NSRect(x: 0, y: 0, width: 64, height: 64),
-                 xRadius: rounded ? 15 : 0, yRadius: rounded ? 15 : 0).fill()
-    ivory.setStroke()
-    let path = NSBezierPath()
-    path.lineWidth = 3.5
-    path.lineCapStyle = .round
-    path.lineJoinStyle = .round
-    path.move(to: NSPoint(x: 14, y: 46))
-    path.curve(to: NSPoint(x: 32, y: 32), controlPoint1: NSPoint(x: 24, y: 46), controlPoint2: NSPoint(x: 25, y: 36))
-    path.move(to: NSPoint(x: 14, y: 32))
-    path.line(to: NSPoint(x: 43, y: 32))
-    path.move(to: NSPoint(x: 14, y: 18))
-    path.curve(to: NSPoint(x: 32, y: 32), controlPoint1: NSPoint(x: 24, y: 18), controlPoint2: NSPoint(x: 25, y: 28))
-    path.stroke()
-
-    dot.setFill()
-    NSBezierPath(ovalIn: NSRect(x: 40.5, y: 26.5, width: 11, height: 11)).fill()
-    NSGraphicsContext.restoreGraphicsState()
+    let rect = NSRect(x: x, y: y, width: size, height: size)
+    if !rounded {
+        markGreen.setFill()
+        NSBezierPath(rect: rect).fill()
+    }
+    markImage.draw(in: rect)
 }
 
 func label(_ value: String, rect: NSRect, size: CGFloat, bold: Bool, color: NSColor) {
@@ -104,7 +87,7 @@ try write(renderPNG(width: 1200, height: 630) {
     forest.setFill()
     NSBezierPath(rect: NSRect(x: 0, y: 0, width: 1200, height: 630)).fill()
 
-    // Three contour lines echo the converging paths in the mark.
+    // The background rings echo the mark.
     color(0x476352).setStroke()
     for index in 0..<3 {
         let inset = CGFloat(index * 32)
@@ -115,8 +98,6 @@ try write(renderPNG(width: 1200, height: 630) {
     }
     clay.setFill()
     NSBezierPath(rect: NSRect(x: 0, y: 0, width: 1200, height: 12)).fill()
-    NSBezierPath(ovalIn: NSRect(x: 326, y: 126, width: 17, height: 17)).fill()
-
     mark(964, 389, 132)
     label("יעדים קהילתיים", rect: NSRect(x: 445, y: 210, width: 651, height: 119), size: 86, bold: true, color: ivory)
     label("מנסחים יחד. בוחרים יחד.", rect: NSRect(x: 445, y: 132, width: 651, height: 65), size: 40, bold: false, color: color(0xECD4BA))
