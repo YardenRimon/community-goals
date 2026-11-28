@@ -434,7 +434,7 @@ export function DashboardPage({
                   dir="ltr"
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  placeholder="למשל: T1-A4K או F1-B9R או EV-7X2M"
+                  placeholder="T1-A4K"
                   aria-label="קוד גישה לשולחן או לאירוע"
                 />
               </div>
@@ -458,7 +458,7 @@ export function DashboardPage({
               return (
                 <Card key={item.event.id}>
                   <CardContent className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between">
                       <div>
                         <div className="text-xs text-ink-secondary">{item.organizationName}</div>
                         <div className="text-base font-semibold text-ink-primary">
@@ -604,7 +604,7 @@ export function DashboardPage({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
                     <div className="space-y-1">
                       <label className="block text-sm font-medium text-ink-primary">תאריך האירוע</label>
                       <Input
@@ -703,11 +703,11 @@ export function DashboardPage({
                   </CardDescription>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:max-w-full">
                   <select
                     value={filterOrgId}
                     onChange={(e) => setFilterOrgId(e.target.value)}
-                    className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
+                    className="min-h-11 w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-2.5 text-[16px] text-ink-primary sm:w-auto"
                     aria-label="סינון לפי ארגון"
                   >
                     <option value="all">כל הארגונים</option>
@@ -721,7 +721,7 @@ export function DashboardPage({
                   <select
                     value={filterStatus}
                     onChange={(e) => setFilterStatus(e.target.value)}
-                    className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
+                    className="min-h-11 w-full min-w-0 rounded-lg border border-border-subtle bg-surface px-2.5 text-[16px] text-ink-primary sm:w-auto"
                     aria-label="סינון לפי סטטוס"
                   >
                     <option value="all">כל הסטטוסים</option>
@@ -805,7 +805,7 @@ export function DashboardPage({
                         {pr.email ?? 'משתתף כניסה מהירה'}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge tone={pr.system_role === 'super_admin' ? 'primary' : 'neutral'}>
                         {pr.system_role === 'super_admin' ? 'מנהל מערכת' : 'חבר קהילה'}
                       </StatusBadge>

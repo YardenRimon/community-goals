@@ -26,13 +26,13 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-tight whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-tight max-w-full',
         toneClasses[tone],
         className,
       )}
     >
       {icon ? <span className="shrink-0">{icon}</span> : null}
-      <span>{children}</span>
+      <span className="min-w-0">{children}</span>
     </span>
   );
 }

@@ -1,10 +1,15 @@
 import * as React from 'react';
-import { ArrowRight, Mail } from 'lucide-react';
+import { ArrowRight, ClipboardPaste, Mail } from 'lucide-react';
 import { Button, Card, CardContent, Input } from '@/components/ui';
 import { useAuth } from '@/lib/authContext';
 
 const OTP_LENGTH = 8;
 const RESEND_WAIT_MS = 60_000;
+const OTP_PATTERN = new RegExp(`^\\d{${OTP_LENGTH}}$`);
+
+function normalizeCode(value: string) {
+  return value.replace(/[\s\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g, '');
+}
 
 export interface AuthCardProps {
   title?: string;
@@ -86,10 +91,27 @@ export function AuthCard({
     });
   }
 
+  async function pasteCode() {
+    await run(async () => {
+      try {
+        const pasted = normalizeCode(await navigator.clipboard.readText());
+        if (!OTP_PATTERN.test(pasted)) {
+          setError(`יש להעתיק מהמייל את ${OTP_LENGTH} הספרות בלבד.`);
+          return;
+        }
+        setCode(pasted);
+        setStatus('הקוד הודבק.');
+      } catch {
+        setError('בחר ״הדבק״ מתוך שדה הקוד, או הקלד את הספרות מהמייל.');
+      }
+    });
+    codeRef.current?.focus();
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (mode === 'email') return requestCode();
-    if (mode === 'code' && !new RegExp(`^\\d{${OTP_LENGTH}}$`).test(code)) {
+    if (mode === 'code' && !OTP_PATTERN.test(code)) {
       setError(`יש להזין את כל ${OTP_LENGTH} הספרות של הקוד שקיבלת.`);
       codeRef.current?.focus();
       return;
@@ -154,7 +176,7 @@ export function AuthCard({
               key="otp"
               ref={codeRef}
               label="קוד כניסה"
-              hint={`אפשר להדביק את כל ${OTP_LENGTH} הספרות בבת אחת.`}
+              hint="אם המקלדת מציעה קוד, אפשר לבחור בו כאן."
               error={error ?? undefined}
               dir="ltr"
               inputMode="numeric"
@@ -163,7 +185,7 @@ export function AuthCard({
               className="text-center font-mono font-semibold tracking-wider"
               value={code}
               readOnly={busy}
-              onChange={(event) => setCode(event.target.value.replace(/[\s\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g, ''))}
+              onChange={(event) => setCode(normalizeCode(event.target.value))}
             />
           ) : (
             <Input key="email" ref={emailRef} label="כתובת מייל" type="email" dir="ltr"
@@ -182,6 +204,12 @@ export function AuthCard({
 
           {error ? <p role="alert" className={mode === 'code' ? 'sr-only' : 'text-sm text-red-800'}>{error}</p> : null}
           {status ? <p role="status" className="text-sm text-emerald-800">{status}</p> : null}
+          {mode === 'code' ? (
+            <Button variant="outline" className="w-full" disabled={busy} onClick={() => void pasteCode()}>
+              <ClipboardPaste className="size-[18px]" aria-hidden="true" />
+              הדבקת קוד
+            </Button>
+          ) : null}
           <Button type="submit" className="w-full" loading={busy}>
             {mode === 'email' ? <Mail className="size-[18px]" aria-hidden="true" /> : null}
             {mode === 'email' ? 'שליחת קוד למייל' : mode === 'signup' ? 'פתיחת חשבון' : 'כניסה'}

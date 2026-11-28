@@ -1195,7 +1195,7 @@ function EventManage() {
                           void handleAssignParticipantTable(p.id, e.target.value);
                         }
                       }}
-                      className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
+                      className="min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-2.5 text-[16px] text-ink-primary sm:w-auto"
                     >
                       <option value="">שבץ לשולחן...</option>
                       {tables.map((t) => (
@@ -1222,8 +1222,9 @@ function EventManage() {
               <form onSubmit={handleAddManualParticipant} className="flex flex-col gap-2 sm:flex-row">
                 <select
                   value={manualTableId}
+                  aria-label="שולחן לשיבוץ משתתף"
                   onChange={(e) => setManualTableId(e.target.value)}
-                  className="h-10 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-ink-primary"
+                  className="min-h-11 w-full sm:w-auto sm:max-w-[45%] rounded-lg border border-border-subtle bg-surface px-3 text-sm text-ink-primary"
                 >
                   {tables.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -1299,13 +1300,13 @@ function EventManage() {
                       </form>
                     ) : null}
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
                       <select
                         value={p.table_id ?? ''}
                         onChange={(e) => {
                           void handleAssignParticipantTable(p.id, e.target.value);
                         }}
-                        className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
+                        className="min-h-11 w-full rounded-lg border border-border-subtle bg-surface px-2.5 text-[16px] text-ink-primary sm:w-auto"
                       >
                         {tables.map((t) => (
                           <option key={t.id} value={t.id}>
