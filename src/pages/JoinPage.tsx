@@ -37,7 +37,7 @@ const TARGET_ROLE_LABELS: Record<AccessTargetType, string> = {
 export function JoinPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, profile, isAnonymous, loading: authLoading, signInQuickGuest } = useAuth();
+  const { user, profile, providers, isAnonymous, loading: authLoading, signInQuickGuest } = useAuth();
 
   const tokenParam = searchParams.get('token');
   const codeParam = searchParams.get('code');
@@ -50,6 +50,7 @@ export function JoinPage() {
   const [authTab, setAuthTab] = React.useState<'quick' | 'account'>('quick');
   const [joining, setJoining] = React.useState(false);
   const [joinError, setJoinError] = React.useState<string | null>(null);
+  const [guestError, setGuestError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -121,12 +122,12 @@ export function JoinPage() {
 
   async function handleQuickGuestSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setJoinError(null);
+    setGuestError(null);
     setJoining(true);
     try {
       const res = await signInQuickGuest(guestName);
       if (!res.ok) {
-        setJoinError(res.error ?? 'לא ניתן להשלים כניסה מהירה.');
+        setGuestError(res.error ?? 'לא ניתן להשלים כניסה מהירה.');
         if (res.anonymousDisabled) {
           setAuthTab('account');
         }
@@ -163,6 +164,7 @@ export function JoinPage() {
   }
 
   const quickJoinAllowed =
+    providers.anonymous &&
     preview.allow_quick_join &&
     (preview.target_type === 'table_participant' || preview.target_type === 'event_lobby');
 
@@ -234,7 +236,7 @@ export function JoinPage() {
                     : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
-                אימייל / Google
+                {providers.google ? 'אימייל / Google' : 'התחברות במייל'}
               </button>
             </div>
           ) : null}
@@ -250,14 +252,18 @@ export function JoinPage() {
               <CardContent>
                 <form onSubmit={handleQuickGuestSubmit} className="space-y-3">
                   <Input
+                    label="שם מלא בעברית"
+                    autoComplete="name"
+                    required
+                    minLength={2}
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="שם מלא בעברית"
+                    placeholder="למשל: יעל שפירא"
                     autoFocus
                   />
-                  {joinError ? (
+                  {guestError ? (
                     <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
-                      {joinError}
+                      {guestError}
                     </div>
                   ) : null}
                   <Button

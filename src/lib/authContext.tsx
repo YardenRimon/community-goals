@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { getEnabledAuthProviders, supabase, type AuthProviders } from '@/lib/supabase';
 import type { Database } from '@/types/database';
 
 export type ProfileRow = Database['public']['Tables']['profiles']['Row'];
@@ -16,6 +16,7 @@ interface AuthContextValue {
   session: Session | null;
   user: User | null;
   profile: ProfileRow | null;
+  providers: AuthProviders;
   isAnonymous: boolean;
   loading: boolean;
   refreshProfile: () => Promise<void>;
@@ -61,7 +62,16 @@ function translateAuthError(message: string): string {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = React.useState<Session | null>(null);
   const [profile, setProfile] = React.useState<ProfileRow | null>(null);
+  const [providers, setProviders] = React.useState<AuthProviders>({ google: false, anonymous: false });
   const [loading, setLoading] = React.useState<boolean>(true);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    void getEnabledAuthProviders(controller.signal)
+      .then(setProviders)
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   const loadProfileForUser = React.useCallback(async (userId: string) => {
     if (!supabase) return;
@@ -229,7 +239,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       });
       if (error) {
-        const disabled = error.message.toLowerCase().includes('anonymous sign-ins are disabled');
+        const disabled =
+          error.code === 'anonymous_provider_disabled' ||
+          error.message.toLowerCase().includes('anonymous sign-ins are disabled');
         return {
           ok: false,
           anonymousDisabled: disabled,
@@ -278,6 +290,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session,
       user,
       profile,
+      providers,
       isAnonymous,
       loading,
       refreshProfile,
@@ -294,6 +307,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session,
       user,
       profile,
+      providers,
       isAnonymous,
       loading,
       refreshProfile,

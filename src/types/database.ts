@@ -618,6 +618,26 @@ export interface Database {
         };
         Returns: string;
       };
+      present_personal_goal: {
+        Args: { p_goal_id: string };
+        Returns: boolean;
+      };
+      return_personal_goal_to_private: {
+        Args: { p_goal_id: string };
+        Returns: undefined;
+      };
+      advance_table_turn: {
+        Args: { p_table_id: string };
+        Returns: undefined;
+      };
+      merge_table_proposal: {
+        Args: { p_table_id: string; p_title: string };
+        Returns: string;
+      };
+      set_table_voting_lock: {
+        Args: { p_table_id: string; p_locked: boolean };
+        Returns: undefined;
+      };
       submit_table_ballot: {
         Args: {
           p_table_id: string;

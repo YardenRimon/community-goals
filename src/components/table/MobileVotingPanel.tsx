@@ -41,6 +41,7 @@ interface SortableBallotItemProps {
   rankIndex: number;
   points: number;
   totalCount: number;
+  disabled: boolean;
   onMove: (fromIndex: number, toIndex: number) => void;
 }
 
@@ -50,10 +51,12 @@ function SortableBallotItem({
   rankIndex,
   points,
   totalCount,
+  disabled,
   onMove,
 }: SortableBallotItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
+    disabled,
   });
 
   const style: React.CSSProperties = {
@@ -73,36 +76,37 @@ function SortableBallotItem({
         type="button"
         {...attributes}
         {...listeners}
-        className="touch-none cursor-grab rounded p-1 text-[#475569] hover:bg-[#F1F5F9] active:cursor-grabbing"
+        disabled={disabled}
+        className="inline-flex size-11 shrink-0 touch-none cursor-grab items-center justify-center rounded text-[#475569] hover:bg-[#F1F5F9] active:cursor-grabbing"
         aria-label="גרור לשינוי סדר"
       >
         <GripVertical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
       </button>
 
-      <div className="flex w-16 shrink-0 flex-col items-center rounded-lg bg-[#1D4ED8] px-2 py-1 text-center text-[#FFFFFF]">
+      <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-[#1D4ED8] px-2 py-1 text-center text-[#FFFFFF]">
         <span className="text-xs font-semibold">מקום {rankIndex + 1}</span>
         <span className="text-xs opacity-90">{points} נק׳</span>
       </div>
 
-      <div className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-[#0F172A]">
+      <div className="min-w-0 flex-1 break-words text-[16px] font-medium leading-snug text-[#0F172A]">
         {title}
       </div>
 
       <div className="flex shrink-0 flex-col gap-1">
         <button
           type="button"
-          disabled={rankIndex === 0}
+          disabled={disabled || rankIndex === 0}
           onClick={() => onMove(rankIndex, rankIndex - 1)}
-          className="rounded border border-[#E2E8F0] p-1 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30"
+          className="flex size-11 items-center justify-center rounded border border-border-subtle text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30"
           aria-label="העלה מקום בדירוג"
         >
           <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         </button>
         <button
           type="button"
-          disabled={rankIndex === totalCount - 1}
+          disabled={disabled || rankIndex === totalCount - 1}
           onClick={() => onMove(rankIndex, rankIndex + 1)}
-          className="rounded border border-[#E2E8F0] p-1 text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30"
+          className="flex size-11 items-center justify-center rounded border border-border-subtle text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30"
           aria-label="הורד מקום בדירוג"
         >
           <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -119,6 +123,9 @@ export interface MobileVotingPanelProps {
   onChangeSelectedGoalIds: (ids: string[]) => void;
   onSubmitBallot: (rankedIds: string[]) => Promise<void>;
   votingLocked: boolean;
+  submitting: boolean;
+  error: string | null;
+  hasUnsavedChanges: boolean;
   alreadySubmitted: boolean;
   actingParticipantName: string;
 }
@@ -130,11 +137,15 @@ export function MobileVotingPanel({
   onChangeSelectedGoalIds,
   onSubmitBallot,
   votingLocked,
+  submitting,
+  error,
+  hasUnsavedChanges,
   alreadySubmitted,
   actingParticipantName,
 }: MobileVotingPanelProps) {
   const [subStep, setSubStep] = React.useState<'select' | 'reorder'>('select');
-  const [submitting, setSubmitting] = React.useState(false);
+  const [selectionMessage, setSelectionMessage] = React.useState('');
+  const editingDisabled = votingLocked || submitting;
 
   const effectiveRequired = Math.min(requiredVotesCount, goals.length);
 
@@ -145,13 +156,15 @@ export function MobileVotingPanel({
   );
 
   function toggleGoalCheckbox(goalId: string) {
-    if (votingLocked) return;
+    if (editingDisabled) return;
+    setSelectionMessage('');
     const idx = selectedGoalIds.indexOf(goalId);
     if (idx !== -1) {
       onChangeSelectedGoalIds(selectedGoalIds.filter((id) => id !== goalId));
       return;
     }
     if (selectedGoalIds.length >= effectiveRequired) {
+      setSelectionMessage('כדי לבחור יעד נוסף, צריך לבטל קודם אחת מהבחירות.');
       return;
     }
     onChangeSelectedGoalIds([...selectedGoalIds, goalId]);
@@ -159,7 +172,7 @@ export function MobileVotingPanel({
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
-    if (!over || active.id === over.id) return;
+    if (editingDisabled || !over || active.id === over.id) return;
     const oldIndex = selectedGoalIds.indexOf(String(active.id));
     const newIndex = selectedGoalIds.indexOf(String(over.id));
     if (oldIndex !== -1 && newIndex !== -1) {
@@ -168,18 +181,13 @@ export function MobileVotingPanel({
   }
 
   function handleMoveManual(fromIndex: number, toIndex: number) {
-    if (toIndex < 0 || toIndex >= selectedGoalIds.length) return;
+    if (editingDisabled || toIndex < 0 || toIndex >= selectedGoalIds.length) return;
     onChangeSelectedGoalIds(arrayMove(selectedGoalIds, fromIndex, toIndex));
   }
 
   async function handleSubmit() {
-    if (selectedGoalIds.length !== effectiveRequired || votingLocked) return;
-    setSubmitting(true);
-    try {
-      await onSubmitBallot(selectedGoalIds);
-    } finally {
-      setSubmitting(false);
-    }
+    if (effectiveRequired === 0 || selectedGoalIds.length !== effectiveRequired || editingDisabled) return;
+    await onSubmitBallot(selectedGoalIds);
   }
 
   const goalById = new Map(goals.map((g) => [g.id, g]));
@@ -188,8 +196,8 @@ export function MobileVotingPanel({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <StatusBadge tone={alreadySubmitted ? 'success' : 'primary'}>
-            {alreadySubmitted
+          <StatusBadge tone={alreadySubmitted && !hasUnsavedChanges ? 'success' : 'primary'}>
+            {alreadySubmitted && !hasUnsavedChanges
               ? `הצבעה נשמרה עבור ${actingParticipantName}`
               : `נבחרו ${selectedGoalIds.length} מתוך ${effectiveRequired}`}
           </StatusBadge>
@@ -204,6 +212,12 @@ export function MobileVotingPanel({
           </p>
         </InfoPopover>
       </div>
+
+      {alreadySubmitted && hasUnsavedChanges ? (
+        <p role="status" className="text-sm text-amber-900">השינויים בדירוג טרם נשלחו.</p>
+      ) : null}
+      {effectiveRequired === 0 ? <p className="text-sm text-slate-600">עדיין אין יעדים להצבעה.</p> : null}
+      <p className="text-sm text-slate-600">הדירוג יופיע עם שם המצביע בתוצאות השולחן.</p>
 
       <Tabs.Root
         value={subStep}
@@ -226,12 +240,7 @@ export function MobileVotingPanel({
         </Tabs.List>
 
         <Tabs.Content value="select" className="mt-3 space-y-2.5">
-          {selectedGoalIds.length === effectiveRequired ? (
-            <Button className="w-full" onClick={() => setSubStep('reorder')}>
-              <span>נבחרו {effectiveRequired} יעדים – המשך לסידור הדירוג</span>
-            </Button>
-          ) : null}
-
+          <div role="status" className="text-sm text-slate-600">{selectionMessage}</div>
           {goals.map((g) => {
             const rankIdx = selectedGoalIds.indexOf(g.id);
             const isSelected = rankIdx !== -1;
@@ -246,13 +255,14 @@ export function MobileVotingPanel({
                 leadingControl={
                   <button
                     type="button"
-                    disabled={votingLocked}
+                    disabled={editingDisabled}
                     onClick={() => toggleGoalCheckbox(g.id)}
-                    className={`flex h-9 w-9 flex-col items-center justify-center rounded-lg border-2 text-xs font-semibold transition ${
+                    className={`flex size-11 flex-col items-center justify-center rounded-lg border-2 text-xs font-semibold transition ${
                       isSelected
                         ? 'border-[#1D4ED8] bg-[#1D4ED8] text-[#FFFFFF]'
                         : 'border-[#CBD5E1] bg-[#FFFFFF] text-transparent hover:border-[#1D4ED8]'
                     }`}
+                    aria-pressed={isSelected}
                     aria-label={isSelected ? `בטל בחירת ${g.title}` : `בחר את ${g.title}`}
                   >
                     {isSelected ? (
@@ -285,6 +295,12 @@ export function MobileVotingPanel({
               </CompactGoalRow>
             );
           })}
+          {effectiveRequired > 0 && selectedGoalIds.length === effectiveRequired ? (
+            <Button className="w-full" onClick={() => setSubStep('reorder')}>
+              <span>נבחרו {effectiveRequired} יעדים – המשך לסידור הדירוג</span>
+            </Button>
+          ) : null}
+
         </Tabs.Content>
 
         <Tabs.Content value="reorder" className="mt-3 space-y-3">
@@ -314,6 +330,7 @@ export function MobileVotingPanel({
                           rankIndex={idx}
                           points={effectiveRequired - idx}
                           totalCount={selectedGoalIds.length}
+                          disabled={editingDisabled}
                           onMove={handleMoveManual}
                         />
                       );
@@ -322,14 +339,15 @@ export function MobileVotingPanel({
                 </SortableContext>
               </DndContext>
 
-              <div className="flex gap-2">
+              {error ? <p role="alert" className="text-sm text-red-800">{error}</p> : null}
+              <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-border-subtle bg-surface pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 <Button variant="outline" onClick={() => setSubStep('select')}>
                   חזור לבחירה
                 </Button>
                 <Button
                   className="flex-1"
                   loading={submitting}
-                  disabled={votingLocked || selectedGoalIds.length !== effectiveRequired}
+                  disabled={editingDisabled || selectedGoalIds.length !== effectiveRequired || (alreadySubmitted && !hasUnsavedChanges)}
                   onClick={() => {
                     void handleSubmit();
                   }}

@@ -13,7 +13,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#1D4ED8] text-white border border-transparent hover:bg-[#1E40AF] active:bg-[#1E3A8A]',
+    'bg-action-primary text-white border border-transparent hover:bg-action-primary-hover active:bg-[#1E3A8A]',
   secondary:
     'bg-[#F1F5F9] text-[#0F172A] border border-[#E2E8F0] hover:bg-[#E2E8F0]/70',
   outline:
@@ -25,9 +25,9 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'min-h-9 px-3 py-1.5 text-sm',
-  md: 'min-h-10 px-4 py-2 text-sm',
-  icon: 'h-9 w-9 p-0',
+  sm: 'min-h-11 px-3 py-1.5 text-sm',
+  md: 'min-h-11 px-4 py-2 text-sm',
+  icon: 'size-11 p-0',
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(

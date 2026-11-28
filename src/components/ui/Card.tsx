@@ -6,7 +6,7 @@ export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDi
     <div
       ref={ref}
       className={cn(
-        'rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] text-[#0F172A]',
+        'rounded-xl border border-border-subtle bg-surface text-ink-primary',
         className,
       )}
       {...props}
@@ -32,7 +32,7 @@ export const CardTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h2
     ref={ref}
-    className={cn('text-base font-semibold leading-6 text-[#0F172A]', className)}
+    className={cn('text-[17px] font-semibold leading-6 text-[#0F172A]', className)}
     {...props}
   />
 ));
