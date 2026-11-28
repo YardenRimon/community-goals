@@ -11,7 +11,6 @@ import {
   KeyRound,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Users,
 } from 'lucide-react';
 import { AuthCard } from '@/components/auth/AuthCard';
@@ -61,15 +60,13 @@ export function DashboardPage({
   onRecheckConnection,
 }: DashboardPageProps) {
   const navigate = useNavigate();
-  const { user, profile, isAnonymous, hasSuperAdmin, loading, claimInitialSuperAdmin } = useAuth();
+  const { user, profile, loading } = useAuth();
 
   const [joinCode, setJoinCode] = React.useState('');
   const [joinBusy, setJoinBusy] = React.useState(false);
   const [joinError, setJoinError] = React.useState<string | null>(null);
 
   const [sqlCopied, setSqlCopied] = React.useState(false);
-  const [claimBusy, setClaimBusy] = React.useState(false);
-  const [claimMsg, setClaimMsg] = React.useState<string | null>(null);
 
   // Admin & User event lists
   const [organizations, setOrganizations] = React.useState<OrganizationRow[]>([]);
@@ -115,8 +112,7 @@ export function DashboardPage({
       }
 
       const { data: eventsData } = await supabase
-        .from('events')
-        .select('*')
+        .rpc('read_events')
         .order('event_date', { ascending: false });
 
       const eventList = eventsData ?? [];
@@ -210,21 +206,6 @@ export function DashboardPage({
     }
   }
 
-  async function handleClaimSuperAdmin() {
-    setClaimBusy(true);
-    setClaimMsg(null);
-    try {
-      const res = await claimInitialSuperAdmin();
-      if (!res.ok) {
-        setClaimMsg(res.error ?? 'לא ניתן להשלים את ההגדרה.');
-      } else {
-        await loadDashboardData();
-      }
-    } finally {
-      setClaimBusy(false);
-    }
-  }
-
   async function handleCreateOrganization(event: React.FormEvent) {
     event.preventDefault();
     if (!supabase || !user || !newOrgName.trim()) return;
@@ -285,7 +266,7 @@ export function DashboardPage({
           manager_join_code: generateEventCode('MGR'),
           created_by: user.id,
         })
-        .select('*')
+        .select('id')
         .single();
 
       if (evErr || !createdEvent) {
@@ -415,34 +396,6 @@ export function DashboardPage({
             <span className="text-sm text-[#92400E]">
               הדבק והרץ ב-Supabase SQL Editor ולאחר מכן לחץ על &quot;בדיקה חוזרת&quot;.
             </span>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {/* הקמת מנהל מערכת ראשוני (פעיל אך ורק כשטרם הוגדר מנהל מערכת) */}
-      {connection.status === 'connected' && !hasSuperAdmin && !isAnonymous ? (
-        <Card className="border-[#BFDBFE] bg-[#EFF6FF]">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.75} aria-hidden="true" />
-              <CardTitle>הגדרת מנהל המערכת הראשי (הגדרה חד-פעמית)</CardTitle>
-            </div>
-            <CardDescription className="text-[#1E40AF]">
-              טרם הוגדר מנהל מערכת ראשי במאגר הנתונים. לחץ כדי לשייך את חשבונך ({profile?.email})
-              כמנהל המערכת הראשי.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Button
-              loading={claimBusy}
-              onClick={() => {
-                void handleClaimSuperAdmin();
-              }}
-            >
-              <ShieldCheck className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-              <span>הגדר אותי כמנהל המערכת הראשי</span>
-            </Button>
-            {claimMsg ? <p className="text-sm text-[#B91C1C]">{claimMsg}</p> : null}
           </CardContent>
         </Card>
       ) : null}

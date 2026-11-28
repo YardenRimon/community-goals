@@ -22,11 +22,9 @@ export function PrintQrPage() {
     async function load() {
       if (!supabase || !eventId) return;
       const [{ data: ev }, { data: tbls }] = await Promise.all([
-        supabase.from('events').select('*').eq('id', eventId).single(),
+        supabase.rpc('read_events', { p_event_id: eventId }).single(),
         supabase
-          .from('event_tables')
-          .select('*')
-          .eq('event_id', eventId)
+          .rpc('read_event_tables', { p_event_id: eventId })
           .order('table_number', { ascending: true }),
       ]);
       setEventRow(ev ?? null);
@@ -40,8 +38,8 @@ export function PrintQrPage() {
     return <div className="p-6 text-center text-sm text-[#475569]">טוען דף QR להדפסה...</div>;
   }
 
-  if (!eventRow) {
-    return <div className="p-6 text-center text-sm text-[#B91C1C]">האירוע לא נמצא.</div>;
+  if (!eventRow?.manager_join_code) {
+    return <div className="p-6 text-center text-sm text-[#B91C1C]">הדף זמין למנהלי האירוע בלבד.</div>;
   }
 
   return (

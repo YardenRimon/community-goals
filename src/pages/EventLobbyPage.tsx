@@ -47,7 +47,7 @@ export function EventLobbyPage() {
     setLoading(true);
     try {
       const [{ data: ev }, { data: ep }, { data: tbls }] = await Promise.all([
-        supabase.from('events').select('*').eq('id', eventId).maybeSingle(),
+        supabase.rpc('read_events', { p_event_id: eventId }).maybeSingle(),
         supabase
           .from('event_participants')
           .select('*')

@@ -131,9 +131,7 @@ export function TableWorkspacePage() {
     setErrorMsg(null);
     try {
       const { data: tbl, error: tblErr } = await supabase
-        .from('event_tables')
-        .select('*')
-        .eq('id', tableId)
+        .rpc('read_event_tables', { p_table_id: tableId })
         .maybeSingle();
 
       if (tblErr || !tbl) {
@@ -151,7 +149,7 @@ export function TableWorkspacePage() {
         { data: counts },
         { data: mgrRows },
       ] = await Promise.all([
-        supabase.from('events').select('*').eq('id', tbl.event_id).single(),
+        supabase.rpc('read_events', { p_event_id: tbl.event_id }).single(),
         supabase
           .from('event_participants')
           .select('*')

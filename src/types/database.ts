@@ -564,9 +564,13 @@ export interface Database {
         Args: Record<string, never>;
         Returns: boolean;
       };
-      claim_initial_super_admin: {
-        Args: Record<string, never>;
-        Returns: boolean;
+      read_events: {
+        Args: { p_event_id?: string };
+        Returns: Database['public']['Tables']['events']['Row'][];
+      };
+      read_event_tables: {
+        Args: { p_event_id?: string; p_table_id?: string };
+        Returns: Database['public']['Tables']['event_tables']['Row'][];
       };
       preview_join_target: {
         Args: {
