@@ -61,7 +61,7 @@ export function EmailSignInPage() {
               ייתכן שהקישור כבר שימש לכניסה או שפג תוקפו. אפשר לחזור ולבקש מייל חדש.
             </p>
             <Link className="inline-flex min-h-11 items-center font-medium text-action-primary underline" to={nextPath} replace>
-              {nextPath === '/' ? 'חזרה למסך הכניסה' : 'חזרה להצטרפות'}
+              {nextPath.startsWith('/join?') ? 'חזרה להצטרפות' : 'חזרה למסך הכניסה'}
             </Link>
           </>
         ) : <p role="status" className="text-sm text-ink-secondary">בודק את קישור הכניסה.</p>}

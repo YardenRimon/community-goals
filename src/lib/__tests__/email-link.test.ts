@@ -8,6 +8,7 @@ describe('one-click email destination', () => {
   it.each([
     ['#/join?code=EV-7X2M', '/join?code=EV-7X2M'],
     ['#/join?token=some-table-token%2Bcode&code=ignored', '/join?token=some-table-token%2Bcode'],
+    ['#/events/6a025320-bd00-44a7-bb33-8e24b28e0e78/manage', '/events/6a025320-bd00-44a7-bb33-8e24b28e0e78/manage'],
     [undefined, '/'],
   ])('restores %s in a browser without the original session', (start, expected) => {
     const sent = new URL(prepareEmailRedirect(base, start));

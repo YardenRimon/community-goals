@@ -13,6 +13,11 @@ describe('return from Google sign-in', () => {
     expect(consumeGoogleRedirect(new URL(callback))?.path).toBe('/');
   });
 
+  it('restores an event management destination', () => {
+    const callback = prepareGoogleRedirect(base, '#/events/event-1/manage');
+    expect(consumeGoogleRedirect(callback)?.path).toBe('/events/event-1/manage');
+  });
+
   it('retains a short-code join after a canceled Google sign-in', () => {
     const callback = prepareGoogleRedirect(base, '#/join?code=TABLE-42');
     callback.hash = 'error=access_denied&error_description=cancelled';
