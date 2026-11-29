@@ -22,10 +22,11 @@ const fixture = vi.hoisted(() => ({
   update: vi.fn(),
   match: vi.fn(),
   user: { id: 'admin-1' },
+  profile: { system_role: 'super_admin' },
 }));
 
 vi.mock('@/lib/authContext', () => ({
-  useAuth: () => ({ user: fixture.user, profile: { system_role: 'super_admin' }, loading: false }),
+  useAuth: () => ({ user: fixture.user, profile: fixture.profile, loading: false }),
 }));
 
 vi.mock('@/lib/supabase', () => {
@@ -88,4 +89,16 @@ it('retains a settings draft after realtime refresh and requires a matching serv
   expect(await screen.findByRole('alert')).toHaveTextContent('אין הרשאה לשמור');
   expect(screen.queryByText('הגדרות האירוע נשמרו')).not.toBeInTheDocument();
   expect(title).toHaveValue('שם בעריכה');
+});
+
+it('keeps the permission denial for a signed-in user without an event role', async () => {
+  fixture.profile.system_role = 'member';
+  try {
+    render(<MemoryRouter initialEntries={['/events/event-1/manage']}><Routes>
+      <Route path="/events/:eventId/manage" element={<EventManagePage />} />
+    </Routes></MemoryRouter>);
+    expect(await screen.findByText('אין גישה לניהול אירוע זה')).toBeInTheDocument();
+  } finally {
+    fixture.profile.system_role = 'super_admin';
+  }
 });

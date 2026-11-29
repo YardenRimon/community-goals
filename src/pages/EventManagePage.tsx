@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as Tabs from '@radix-ui/react-tabs';
 import {
   ArrowDown,
@@ -81,7 +81,10 @@ type SettingsForm = Omit<EventSettings, 'votes_per_participant' | 'advancing_goa
 
 export function EventManagePage() {
   const { eventId } = useParams();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <p role="status">בודק התחברות...</p>;
+  if (!user) return <Navigate to={'/sign-in?' + new URLSearchParams({ next: location.pathname })} replace />;
   return <EventManage key={JSON.stringify([eventId, user?.id])} />;
 }
 

@@ -1,3 +1,5 @@
+import { normalizeAuthDestination } from './authDestination';
+
 const EMAIL_CALLBACK_PATH = '/email-sign-in';
 
 export function prepareEmailRedirect(base: string, joinHash?: string): string {
@@ -10,6 +12,9 @@ export function prepareEmailRedirect(base: string, joinHash?: string): string {
     if (token) params.set('join_token', token);
     else if (code) params.set('join_code', code);
   }
+
+  const destination = joinHash?.startsWith('#') ? normalizeAuthDestination(joinHash.slice(1)) : null;
+  if (destination?.startsWith('/events/')) params.set('next', destination);
 
   callback.hash = EMAIL_CALLBACK_PATH + '?' + params.toString();
   return callback.href;
@@ -24,6 +29,6 @@ export function readEmailLink(search: string) {
   const join = token ? new URLSearchParams({ token }) : code ? new URLSearchParams({ code }) : null;
   return {
     tokenHash,
-    nextPath: join ? '/join?' + join.toString() : '/',
+    nextPath: join ? '/join?' + join.toString() : normalizeAuthDestination(params.get('next') ?? '') ?? '/',
   };
 }
