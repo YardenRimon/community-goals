@@ -57,21 +57,21 @@ export function CompactGoalRow({
             aria-controls={panelId}
             onClick={handleToggle}
             className={cn(
-              'flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg text-right',
+              'grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg text-start sm:flex sm:justify-between',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action-primary focus-visible:ring-offset-2',
             )}
           >
-            <span className="min-w-0 flex-1 text-[15px] font-medium leading-[1.5] text-ink-primary">
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[15px] font-medium leading-[1.5] text-ink-primary">
               {title}
             </span>
 
-            <span className="flex shrink-0 items-center gap-2.5">
+            <span className="contents sm:flex sm:shrink-0 sm:items-center sm:gap-2.5">
               {primaryMetric ? (
-                <span className="text-xs font-medium text-ink-secondary">{primaryMetric}</span>
+                <span className="col-start-1 row-start-2 text-xs font-medium text-ink-secondary">{primaryMetric}</span>
               ) : null}
               <ChevronDown
                 className={cn(
-                  'h-[18px] w-[18px] shrink-0 text-ink-secondary transition-transform duration-150',
+                  'col-start-2 row-start-1 row-span-2 h-[18px] w-[18px] shrink-0 text-ink-secondary transition-transform duration-150',
                   isExpanded && 'rotate-180 text-action-primary',
                 )}
                 strokeWidth={1.75}
@@ -81,7 +81,7 @@ export function CompactGoalRow({
           </button>
         ) : (
           <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-            <span className="min-w-0 flex-1 text-[15px] font-medium leading-[1.5] text-ink-primary">
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-[15px] font-medium leading-[1.5] text-ink-primary">
               {title}
             </span>
             {primaryMetric ? (
