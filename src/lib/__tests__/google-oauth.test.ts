@@ -13,9 +13,9 @@ describe('return from Google sign-in', () => {
     expect(consumeGoogleRedirect(new URL(callback))?.path).toBe('/');
   });
 
-  it('restores an event management destination', () => {
-    const callback = prepareGoogleRedirect(base, '#/events/event-1/manage');
-    expect(consumeGoogleRedirect(callback)?.path).toBe('/events/event-1/manage');
+  it.each(['/events/event-1/manage', '/events/event-1/manage?tab=stage4'])('restores %s after sign-in', (destination) => {
+    const callback = prepareGoogleRedirect(base, '#' + destination);
+    expect(consumeGoogleRedirect(callback)?.path).toBe(destination);
   });
 
   it('retains a short-code join after a canceled Google sign-in', () => {

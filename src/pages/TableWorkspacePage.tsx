@@ -1,26 +1,24 @@
 import * as React from 'react';
-import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
-  ArrowRight,
+  ArrowLeft,
+  ChevronDown,
+  SlidersHorizontal,
   BarChart3,
   CopyCheck,
   GitMerge,
-  Layers,
   Lock,
   Pencil,
   Plus,
   QrCode,
   Save,
   Share2,
-  SkipForward,
   Trash2,
   Undo2,
-  Unlock,
-  UserPlus,
 } from 'lucide-react';
 import { AccessShareModal } from '@/components/shared/AccessShareModal';
+import { getSharingGuide } from '@/components/table/sharingGuide';
 import { MobileVotingPanel } from '@/components/table/MobileVotingPanel';
 import {
   Button,
@@ -95,6 +93,7 @@ function TableWorkspace() {
   const [actingParticipantId, setActingParticipantId] = React.useState<string>('');
   const [tableView, setTableView] = React.useState<'manage' | 'participate' | null>(null);
   const [showQrModal, setShowQrModal] = React.useState(false);
+  const [toolsOpen, setToolsOpen] = React.useState(false);
   const [manualNameInput, setManualNameInput] = React.useState('');
 
   const [editingGoalId, setEditingGoalId] = React.useState<string | null>(null);
@@ -110,6 +109,12 @@ function TableWorkspace() {
   const [submittingBallot, setSubmittingBallot] = React.useState(false);
   const [loadError, setLoadError] = React.useState<string | null>(null);
   const loadSequence = React.useRef(0);
+
+  function changeView() {
+    switchActingParticipant('');
+    setTableView(isFacilitator ? 'participate' : 'manage');
+    setToolsOpen(false);
+  }
 
   function showToast(msg: string) {
     setToastMsg(msg);
@@ -204,7 +209,7 @@ function TableWorkspace() {
       const myPart = partList.find((p) => p.user_id === user.id);
       setActingParticipantId((prev) => {
         if (prev && partList.some((p) => p.id === prev)) return prev;
-        return myPart?.id ?? partList[0]?.id ?? '';
+        return myPart?.id ?? '';
       });
     } catch {
       if (request === loadSequence.current) setLoadError('לא הצלחנו לעדכן את נתוני השולחן. אפשר לנסות שוב.');
@@ -323,6 +328,7 @@ function TableWorkspace() {
       setErrorMsg(error.message);
       return;
     }
+    setToolsOpen(false);
     await loadWorkspace();
   }
 
@@ -352,6 +358,7 @@ function TableWorkspace() {
       }
       setManualNameInput('');
       if (data) switchActingParticipant(data.id);
+      setToolsOpen(false);
       showToast('המשתתף נוסף לשולחן');
       await loadWorkspace();
     } finally {
@@ -471,12 +478,17 @@ function TableWorkspace() {
   async function handleAdvanceTurn() {
     if (!supabase || !tableRow) return;
     setErrorMsg(null);
-    const { error } = await supabase.rpc('advance_table_turn', { p_table_id: tableRow.id });
-    if (error) {
-      setErrorMsg(error.message);
-      return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc('advance_table_turn', { p_table_id: tableRow.id });
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+      await loadWorkspace();
+    } finally {
+      setBusy(false);
     }
-    await loadWorkspace();
   }
 
   async function handleGrantManualTurn(participantId: string) {
@@ -515,7 +527,7 @@ function TableWorkspace() {
         return;
       }
       setMergeTitleInput('');
-      showToast('תיבת היעד האחוד נשמרה והתור עבר הלאה');
+      showToast('היעד נשמר והתור עבר הלאה');
       await loadWorkspace();
     } finally {
       setBusy(false);
@@ -680,75 +692,166 @@ function TableWorkspace() {
   const canOpenProposal =
     proposalGoals.length === 0 &&
     (tableRow.open_round_mode || (isActingUsersTurn && !tableRow.has_presented_in_turn));
-  const canJoinProposal = proposalGoals.length > 0;
+  const hasProposal = proposalGoals.length > 0;
+
+  const stage = tableRow.current_stage;
+  const stages = ['כתיבה', 'שיתוף', 'הצבעה'];
+  const proxy = isFacilitator && actingParticipant?.user_id === null;
+  const writers = participants.filter((p) => privateCounts[p.id] > 0).length;
+  const readyToVote = !hasProposal && groupGoals.length > 0 && writers === 0;
+  const allVoted = participants.length > 0 && uniqueVoterIds.size === participants.length;
+  const needsWriting = !hasProposal && !groupGoals.length && writers === 0;
+  const sharingGuide = getSharingGuide({
+    needsWriting,
+    hasProposal,
+    readyToVote,
+    isFacilitator,
+    openRound: tableRow.open_round_mode,
+    presenterName: activeTurnParticipant ? getParticipantName(activeTurnParticipant) : null,
+    actingTurn: isActingUsersTurn,
+    actingForAnother: proxy,
+    presenterNeedsHelp: activeTurnParticipant?.user_id === null,
+    canShareGoal: canOpenProposal && myPrivateGoals.length > 0,
+  });
+  const eventPath = `/events/${eventRow.id}/manage`;
+  const stageFourPath = `${eventPath}?tab=stage4`;
 
   return (
-    <div className="space-y-4">
-      <Breadcrumbs items={[
-        {
-          label: eventRow.title,
-          to: isFacilitator ? `/events/${eventRow.id}/manage`
-            : eventRow.status === 'locked' ? `/events/${eventRow.id}/lobby` : undefined,
-        },
-        { label: tableRow.name },
-        {
-          label: tableRow.current_stage === 1 ? 'שלב 1 · כתיבת יעדים'
-            : tableRow.current_stage === 2 ? 'שלב 2 · איחוד יעדים בשולחן'
-              : tableRow.voting_locked ? 'שלב 3 · תוצאות ההצבעה' : 'שלב 3 · הצבעה',
-        },
-      ]} />
-      {/* כותרת עליונה של השולחן */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={() => navigate('/')}>
-            <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            <span>חזרה</span>
-          </Button>
-          <div>
-            <div className="text-xs text-ink-secondary">{eventRow.title}</div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-semibold text-ink-primary">{tableRow.name}</h1>
-              <StatusBadge tone="primary">שלב {tableRow.current_stage} מתוך 3</StatusBadge>
-              <StatusBadge tone="neutral">
-                {isFacilitator ? 'תצוגת מנחה שולחן' : 'תצוגת משתתף'}
-              </StatusBadge>
-            </div>
-          </div>
-        </div>
-
-        {canChooseTableView ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy || submittingBallot}
-            onClick={() => {
-              switchActingParticipant('');
-              setTableView(isFacilitator ? 'participate' : 'manage');
-            }}
+    <div className="table-workspace mx-auto max-w-3xl space-y-4">
+      <header className="space-y-1">
+        {isFacilitator || eventRow.status === 'locked' ? (
+          <Link
+            className="inline-flex min-h-11 items-center text-sm text-walnut underline-offset-4 hover:underline"
+            to={isFacilitator ? eventPath : `/events/${eventRow.id}/lobby`}
           >
-            {isFacilitator ? 'עבור להשתתפות אישית' : 'עבור לניהול השולחן'}
-          </Button>
-        ) : null}
-        {isFacilitator ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => setShowQrModal(true)}>
-              <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>קוד ו-QR לשולחן</span>
-            </Button>
+            {eventRow.title}
+          </Link>
+        ) : (
+          <p className="text-sm text-ink-secondary">{eventRow.title}</p>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="min-w-0 text-xl font-bold">{tableRow.name}</h1>
+          {isFacilitator ? (
             <Button
               size="sm"
               variant="outline"
-              onClick={() => navigate(`/events/${eventRow.id}/manage`)}
+              className="shrink-0"
+              aria-expanded={toolsOpen}
+              aria-controls="table-tools"
+              onClick={() => setToolsOpen(!toolsOpen)}
             >
-              <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>שלב 4 – איחוד בין הקבוצות</span>
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              כלי שולחן
             </Button>
+          ) : canChooseTableView ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              disabled={busy || submittingBallot}
+              onClick={changeView}
+            >
+              חזרה להנחיה
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
+      {isFacilitator && (
+        <section
+          id="table-tools"
+          hidden={!toolsOpen}
+          aria-label="כלי שולחן"
+          className="space-y-4 rounded-xl border border-border-subtle bg-surface p-4"
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => setShowQrModal(true)}>
+              <QrCode className="size-4" aria-hidden="true" />
+              קוד הצטרפות
+            </Button>
+            {canChooseTableView && (
+              <Button size="sm" variant="outline" disabled={busy || submittingBallot} onClick={changeView}>
+                השתתפות אישית
+              </Button>
+            )}
+            <Link className="table-link" to={stageFourPath}>
+              איחוד בין שולחנות
+            </Link>
           </div>
-        ) : null}
-      </div>
+          <fieldset className="space-y-2">
+            <legend className="font-medium">שינוי השלב לכל השולחן</legend>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([1, 2, 3] as const).map((step) => (
+                <Button
+                  key={step}
+                  size="sm"
+                  variant="outline"
+                  disabled={stage === step || busy || submittingBallot}
+                  onClick={() => void handleSetTableStage(step)}
+                >
+                  {stages[step - 1]}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+          <form
+            onSubmit={handleAddManualMember}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2"
+          >
+            <Input
+              label="הוספת משתתף ללא טלפון"
+              autoComplete="off"
+              value={manualNameInput}
+              onChange={(e) => setManualNameInput(e.target.value)}
+              placeholder="שם מלא"
+            />
+            <Button type="submit" size="sm" variant="outline" loading={busy} disabled={!manualNameInput.trim()}>
+              הוספה
+            </Button>
+          </form>
+          {manualParticipants.length > 0 && (
+            <label className="block space-y-1 font-medium">
+              <span>הזנה בשם משתתף ללא טלפון</span>
+              <select
+                value={proxy ? actingParticipant.id : ''}
+                disabled={busy || submittingBallot}
+                onChange={(e) => {
+                  switchActingParticipant(e.target.value);
+                  setToolsOpen(false);
+                }}
+                className="table-select"
+              >
+                <option value="">בחירת משתתף</option>
+                {manualParticipants.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {getParticipantName(p)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </section>
+      )}
+
+      {proxy && (
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-warning-soft px-3 text-warning-ink">
+          <strong>
+            הזנה בשם <bdi>{getParticipantName(actingParticipant)}</bdi>
+          </strong>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="shrink-0"
+            disabled={busy || submittingBallot}
+            onClick={() => switchActingParticipant(myParticipant?.id ?? '')}
+          >
+            סיום הזנה
+          </Button>
+        </div>
+      )}
 
       {toastMsg ? (
-        <div className="rounded-xl border border-success-border bg-success-soft px-4 py-2.5 text-sm font-medium text-success-ink">
+        <div role="status" className="rounded-xl border border-success-border bg-success-soft px-4 py-2.5 text-sm font-medium text-success-ink">
           {toastMsg}
         </div>
       ) : null}
@@ -766,101 +869,198 @@ function TableWorkspace() {
         </div>
       ) : null}
 
-      {/* סרגל בקרה למנחה השולחן */}
-      {isFacilitator ? (
-        <Card>
-          <CardContent className="space-y-3 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1.5">
-                {([1, 2, 3] as TableStage[]).map((st) => (
-                  <Button
-                    key={st}
-                    size="sm"
-                    variant={tableRow.current_stage === st ? 'primary' : 'outline'}
-                    onClick={() => {
-                      void handleSetTableStage(st);
-                    }}
-                  >
-                    {st === 1
-                      ? 'שלב 1: כתיבת יעדים אישיים'
-                      : st === 2
-                        ? 'שלב 2: איחוד יעדים בקבוצה'
-                        : 'שלב 3: הצבעה ותוצאות'}
-                  </Button>
-                ))}
-              </div>
-
-              {manualParticipants.length > 0 ? (
-                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                  <span className="text-xs font-medium text-ink-secondary">פועל בשם:</span>
-                  <select
-                    value={actingParticipant?.id ?? ''}
-                    onChange={(e) => switchActingParticipant(e.target.value)}
-                    disabled={busy || submittingBallot}
-                    aria-label="מזין עבור"
-                    className="h-9 rounded-lg border border-border-subtle bg-surface px-2.5 text-sm text-ink-primary"
-                  >
-                    <option value={myParticipant?.id ?? ''}>
-                      {myParticipant ? 'החשבון שלי' : 'בחר משתתף ללא טלפון'}
-                    </option>
-                    {manualParticipants.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {getParticipantName(p)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-            </div>
-
-            <form
-              onSubmit={handleAddManualMember}
-              className="flex flex-col gap-2 border-t border-border-subtle pt-3 sm:flex-row"
+      <section
+        aria-label="השלב הנוכחי"
+        className="overflow-hidden rounded-xl border border-action-border bg-surface"
+      >
+        <ol aria-label="שלבי השולחן" className="grid grid-cols-3 border-b border-border-subtle bg-page/50">
+          {stages.map((name, index) => (
+            <li
+              key={name}
+              aria-current={stage === index + 1 ? 'step' : undefined}
+              className={`border-t-[3px] px-1 py-2 text-center text-xs ${
+                stage === index + 1
+                  ? 'border-action-primary bg-action-soft font-bold text-action-primary'
+                  : 'border-transparent text-ink-secondary'
+              }`}
             >
-              <div className="flex-1">
-                <Input
-                  label="משתתף ללא טלפון"
-                  autoComplete="off"
-                  value={manualNameInput}
-                  onChange={(e) => setManualNameInput(e.target.value)}
-                  placeholder="הוסף משתתף ללא טלפון לשולחן (שם מלא)..."
-                />
+              {index + 1} · {name}
+            </li>
+          ))}
+        </ol>
+        <div className="space-y-2 px-4 py-4 sm:px-5">
+          {stage === 1 && (
+            <>
+              <h2 className="table-heading">{isFacilitator ? 'מתחילים ביעד אישי' : 'מה חשוב לך לקדם?'}</h2>
+              <p>
+                {isFacilitator
+                  ? 'כל משתתף כותב יעד אישי בטלפון. כשמסיימים לכתוב, מתחילים לשתף לפי התור.'
+                  : 'כותבים כל יעד בנפרד. הוא נשאר פרטי עד השיתוף בשולחן.'}
+              </p>
+              {isFacilitator && (
+                <>
+                  <p className="text-sm text-ink-secondary">
+                    {writers} מתוך {participants.length} כתבו יעד
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {writers === 0 && (
+                      <Button size="sm" onClick={() => setShowQrModal(true)}>
+                        <QrCode className="size-4" aria-hidden="true" />
+                        הזמנה לשולחן
+                      </Button>
+                    )}
+                    {writers > 0 && (
+                      <Button
+                        size="sm"
+                        disabled={busy || submittingBallot}
+                        onClick={() => void handleSetTableStage(2)}
+                      >
+                        התחלת סבב השיתוף <ArrowLeft className="size-4" aria-hidden="true" />
+                      </Button>
+                    )}
+                    {canChooseTableView && !proxy && (
+                      <Button size="sm" variant="outline" disabled={busy} onClick={changeView}>
+                        היעדים שלי
+                      </Button>
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+          {stage === 2 && (
+            <>
+              <p className="text-xs font-medium text-action-primary">סבב {tableRow.round_number}</p>
+              <h2 className="table-heading">{sharingGuide.title}</h2>
+              <p>{sharingGuide.instruction}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {isFacilitator && needsWriting && (
+                  <Button size="sm" disabled={busy} onClick={() => void handleSetTableStage(1)}>
+                    חזרה לכתיבה
+                  </Button>
+                )}
+                {isFacilitator &&
+                  !needsWriting &&
+                  !hasProposal &&
+                  !readyToVote &&
+                  !tableRow.open_round_mode &&
+                  activeTurnParticipant?.user_id === null &&
+                  !isActingUsersTurn && (
+                    <Button size="sm" onClick={() => switchActingParticipant(activeTurnParticipant.id)}>
+                      הזנה בשם המשתתף
+                    </Button>
+                  )}
+                {!needsWriting &&
+                  !readyToVote &&
+                  !hasProposal &&
+                  activeTurnParticipant &&
+                  (isFacilitator || isActingUsersTurn) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void handleAdvanceTurn()}
+                    >
+                      העברת התור
+                    </Button>
+                  )}
+                {isFacilitator && readyToVote && (
+                  <Button size="sm" disabled={busy} onClick={() => void handleSetTableStage(3)}>
+                    מעבר להצבעה <ArrowLeft className="size-4" aria-hidden="true" />
+                  </Button>
+                )}
               </div>
-              <Button type="submit" size="sm" variant="outline" loading={busy} disabled={!manualNameInput.trim()}>
-                <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>הוסף משתתף</span>
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      ) : null}
+            </>
+          )}
+          {stage === 3 && (
+            <>
+              <h2 className="table-heading">
+                {tableRow.voting_locked
+                  ? 'ההצבעה הסתיימה'
+                  : !groupGoals.length
+                    ? 'עדיין אין יעדים להצבעה'
+                    : allVoted && isFacilitator
+                      ? 'כל ההצבעות התקבלו'
+                      : isFacilitator
+                        ? 'ההצבעה פתוחה'
+                        : 'אילו יעדים הכי חשובים לך?'}
+              </h2>
+              <p>
+                {tableRow.voting_locked
+                  ? isFacilitator
+                    ? 'אפשר לעיין בתוצאות ולהמשיך לאיחוד היעדים בין השולחנות.'
+                    : 'תוצאות השולחן מופיעות למטה.'
+                  : isFacilitator && !groupGoals.length
+                    ? 'כדי לפתוח הצבעה, חוזרים לשיתוף ושומרים יעד משותף.'
+                    : isFacilitator && allVoted
+                      ? 'אפשר לנעול את ההצבעה ולעיין בדירוג הסופי.'
+                      : isFacilitator
+                        ? 'כל משתתף בוחר יעדים ומדרג אותם בטלפון. בסיום נועלים את ההצבעה.'
+                        : !groupGoals.length
+                          ? 'ההצבעה תתאפשר אחרי שהשולחן ישמור יעד משותף.'
+                          : 'בוחרים יעדים, מסדרים לפי עדיפות ושולחים את הדירוג.'}
+              </p>
+              {isFacilitator && (
+                <>
+                  <p className="text-sm text-ink-secondary">
+                    {uniqueVoterIds.size} מתוך {participants.length} הצביעו
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {!tableRow.voting_locked && !groupGoals.length && (
+                      <Button size="sm" disabled={busy} onClick={() => void handleSetTableStage(2)}>
+                        חזרה לשיתוף
+                      </Button>
+                    )}
+                    {!tableRow.voting_locked &&
+                      groupGoals.length > 0 &&
+                      canChooseTableView &&
+                      !proxy &&
+                      !savedVoteIds.length && (
+                        <Button size="sm" disabled={busy || submittingBallot} onClick={changeView}>
+                          להצבעה שלי
+                        </Button>
+                      )}
+                    {tableRow.voting_locked && (
+                      <Button size="sm" onClick={() => navigate(stageFourPath)}>
+                        לאיחוד בין השולחנות <ArrowLeft className="size-4" aria-hidden="true" />
+                      </Button>
+                    )}
+                    {(tableRow.voting_locked || groupGoals.length > 0) && (
+                      <Button
+                        size="sm"
+                        variant={allVoted && !tableRow.voting_locked ? 'primary' : 'outline'}
+                        disabled={busy || submittingBallot}
+                        onClick={() => void handleToggleVotingLock()}
+                      >
+                        {tableRow.voting_locked ? 'פתיחה מחדש' : 'נעילת ההצבעה'}
+                      </Button>
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </section>
 
       {/* ===================================================================== */}
       {/* שלב 1: כתיבת יעדים אישיים */}
       {/* ===================================================================== */}
       {tableRow.current_stage === 1 ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className={isFacilitator ? 'lg:col-span-7' : 'lg:col-span-12 mx-auto w-full max-w-2xl'}>
+        <div className="space-y-4">
+          {actingParticipant && (!isFacilitator || proxy) && (
             <Card>
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <CardTitle>
-                      {actingParticipant ? `יעדים אישיים (${getParticipantName(actingParticipant)})` : 'הזנת יעדים אישיים'}
-                    </CardTitle>
-                    <CardDescription>
-                      {actingParticipant
-                        ? 'היעד יישאר פרטי עד להצגתו בסבב הקבוצתי.'
-                        : 'כדי להזין יעד, הצטרף כמשתתף או הוסף ובחר משתתף ללא טלפון.'}
-                    </CardDescription>
-                  </div>
+                  <CardTitle>
+                      {proxy ? `יעדים של ${getParticipantName(actingParticipant)}` : 'היעדים שלי'}
+                  </CardTitle>
                   <InfoPopover label="הנחיה לניסוח" title="איך לנסח יעד קונקרטי?">
                     <p>{eventRow.stage1_prompt}</p>
                   </InfoPopover>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
-                {actingParticipant ? (
                   <form onSubmit={handleAddPersonalGoal} className="space-y-3">
                     <Textarea
                       label="יעד חדש"
@@ -868,24 +1068,16 @@ function TableWorkspace() {
                       readOnly={busy}
                       error={goalError ?? undefined}
                       onChange={(e) => setNewGoalText(e.target.value)}
-                      placeholder="אני מודה על כך ש..."
+                      placeholder="הייתי רוצה שנקדם יחד…"
                     />
                     <Button type="submit" className="w-full sm:w-auto" loading={busy} disabled={!newGoalText.trim()}>
                       <Plus className="size-[18px]" aria-hidden="true" />
                       הוספת יעד
                     </Button>
                   </form>
-                ) : null}
 
                 <div className="space-y-2">
-                  {!actingParticipant ? null : myPrivateGoals.length === 0 ? (
-                    <EmptyState
-                      icon={<Lock className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
-                      title="טרם הזנת יעדים אישיים"
-                      description="כתוב למעלה את היעדים שלך לשנה הקרובה."
-                    />
-                  ) : (
-                    myPrivateGoals.map((goal) => (
+                  {myPrivateGoals.map((goal) => (
                       <div
                         key={goal.id}
                         className="rounded-xl border border-border-subtle bg-surface p-3"
@@ -949,34 +1141,31 @@ function TableWorkspace() {
                           </div>
                         )}
                       </div>
-                    ))
-                  )}
+                    ))}
                 </div>
               </CardContent>
             </Card>
-          </div>
-
+          )}
           {isFacilitator ? (
-            <div className="lg:col-span-5">
-              <Card>
-                <CardHeader>
-                  <CardTitle>חברי השולחן וכמות יעדים ({participants.length})</CardTitle>
-                  <CardDescription>
-                    תוכן היעדים נשאר פרטי. כאן מוצג רק מספר היעדים שהוזנו.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
+            <div className="space-y-2">
+              {eventRow.stage1_prompt && <details className="table-details">
+                <summary>השאלה לדיון<ChevronDown aria-hidden="true" /></summary>
+                <p className="px-4 pb-4">{eventRow.stage1_prompt}</p>
+              </details>}
+              <details className="table-details">
+              <summary>משתתפי השולחן ({participants.length})<ChevronDown aria-hidden="true" /></summary>
+              <div className="space-y-2 px-4 pb-4">
                   {participants.map((p) => (
                     <div
                       key={p.id}
                       className="flex items-center justify-between rounded-xl border border-border-subtle px-3.5 py-2.5 text-sm"
                     >
                       <span className="font-medium text-ink-primary">{getParticipantName(p)}</span>
-                      <StatusBadge tone="neutral">{privateCounts[p.id] ?? 0} יעדים</StatusBadge>
+                      <StatusBadge tone="neutral" className="shrink-0">{privateCounts[p.id] === 1 ? 'יעד אחד' : `${privateCounts[p.id] ?? 0} יעדים`}</StatusBadge>
                     </div>
                   ))}
-                </CardContent>
-              </Card>
+              </div>
+              </details>
             </div>
           ) : null}
         </div>
@@ -987,102 +1176,15 @@ function TableWorkspace() {
       {/* ===================================================================== */}
       {tableRow.current_stage === 2 ? (
         <div className="space-y-4">
-          {/* סרגל תורות למנחה (או תצוגת תור למשתתף) */}
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge tone="primary">סבב {tableRow.round_number}</StatusBadge>
-                  <span className="text-sm font-semibold text-ink-primary">
-                    תורו כעת:{' '}
-                    {activeTurnParticipant ? getParticipantName(activeTurnParticipant) : 'ממתין'}
-                  </span>
-                </div>
-
-                {isFacilitator ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant={tableRow.open_round_mode ? 'primary' : 'outline'}
-                      onClick={() => {
-                        void handleToggleOpenRoundMode();
-                      }}
-                    >
-                      {tableRow.open_round_mode ? 'סבב פתוח פעיל' : 'פתח סבב חופשי'}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        void handleAdvanceTurn();
-                      }}
-                    >
-                      <SkipForward className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                      <span>הבא בתור</span>
-                    </Button>
-                  </div>
-                ) : isActingUsersTurn && proposalGoals.length === 0 ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      void handleAdvanceTurn();
-                    }}
-                  >
-                    <SkipForward className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>דלג תור</span>
-                  </Button>
-                ) : null}
-              </div>
-
-              {isFacilitator ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {participants.map((p) => {
-                    const isTurn = activeTurnParticipant?.id === p.id;
-                    const doneRound = p.presented_in_round >= tableRow.round_number;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          void handleGrantManualTurn(p.id);
-                        }}
-                        className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm transition ${
-                          isTurn
-                            ? 'border-action-primary bg-action-primary font-medium text-on-canopy'
-                            : doneRound
-                              ? 'border-success-border bg-success-soft text-success-ink'
-                              : 'border-border-subtle bg-surface text-ink-primary hover:border-action-primary'
-                        }`}
-                      >
-                        <span>{getParticipantName(p)}</span>
-                        <span className="text-xs opacity-80">({privateCounts[p.id] ?? 0})</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* ימין: תיבת הצעה לאיחוד יעדים + היעדים הפרטיים שלי */}
-            <div className="space-y-4 lg:col-span-6">
-              <Card className={proposalGoals.length > 0 ? 'border-action-primary' : ''}>
+          <div className="space-y-4">
+            {/* הצעה פתוחה ויעדים אישיים לשיתוף */}
+            <div className="space-y-4">
+              {hasProposal && (
+              <Card>
                 <CardHeader>
-                  <CardTitle>הצעה לאיחוד יעדים ({proposalGoals.length})</CardTitle>
-                  <CardDescription>
-                    נפתחת כשמשתתף לוחץ &quot;הצג לכולם&quot; וצוברת יעדים דומים מהשולחן.
-                  </CardDescription>
+                  <CardTitle>ההצעה שעל השולחן</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {proposalGoals.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-border-subtle p-4 text-center text-sm text-ink-secondary">
-                      ממתינים ש-
-                      {activeTurnParticipant ? getParticipantName(activeTurnParticipant) : 'המשתתף'}
-                      {' '}ילחץ &quot;הצג לכולם&quot; על יעד אחד.
-                    </p>
-                  ) : (
                     <div className="space-y-2">
                       {proposalGoals.map((pg) => {
                         const author = participantMap.get(pg.author_participant_id);
@@ -1106,7 +1208,7 @@ function TableWorkspace() {
                                   onClick={() => setMergeTitleInput(pg.content)}
                                 >
                                   <CopyCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                                  <span>קבע ככותרת</span>
+                                  <span>בחירת הנוסח</span>
                                 </Button>
                               ) : null}
 
@@ -1131,7 +1233,8 @@ function TableWorkspace() {
                                       void handleMoveGoalToUnified(pg, e.target.value);
                                     }
                                   }}
-                                  className="h-9 rounded-lg border border-border-subtle bg-surface px-2 text-xs text-ink-primary"
+                                  aria-label="העברה ליעד משותף אחר"
+                                  className="min-h-11 rounded-lg border border-border-subtle bg-surface px-2 text-sm text-ink-primary"
                                 >
                                   <option value="">העבר ליעד אחוד אחר...</option>
                                   {groupGoals.map((gg) => (
@@ -1146,47 +1249,41 @@ function TableWorkspace() {
                         );
                       })}
                     </div>
-                  )}
 
                   {isFacilitator && proposalGoals.length > 0 ? (
                     <form
                       onSubmit={handleSaveProposalAsUnifiedGoal}
                       className="space-y-2.5 border-t border-border-subtle pt-3"
                     >
-                      <label className="block text-sm font-medium text-ink-primary">
-                        כותרת היעד האחוד
-                      </label>
                       <Textarea
+                        label="הנוסח המשותף"
                         rows={2}
                         value={mergeTitleInput}
                         onChange={(e) => setMergeTitleInput(e.target.value)}
-                        placeholder="בחר למעלה או כתוב נוסח משותף מוסכם..."
+                        placeholder={proposalGoals.find((g) => g.is_proposal_starter)?.content ?? proposalGoals[0].content}
                       />
                       <Button type="submit" className="w-full" loading={busy}>
                         <Save className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-                        <span>שמור יעד אחוד והעבר תור</span>
+                        <span>שמירה ומעבר לתור הבא</span>
                       </Button>
                     </form>
                   ) : null}
                 </CardContent>
               </Card>
+              )}
 
               {/* היעדים הפרטיים של המשתמש הפעיל בלבד */}
-              {actingParticipant ? (
+              {actingParticipant && (!isFacilitator || proxy || (myPrivateGoals.length > 0 && (canOpenProposal || hasProposal))) ? (
                 <Card>
                   <CardHeader>
                     <CardTitle>
-                      היעדים הפרטיים שלך ({getParticipantName(actingParticipant)} •{' '}
-                      {myPrivateGoals.length})
+                      {proxy ? `היעדים של ${getParticipantName(actingParticipant)}` : 'היעדים שלי'}
                     </CardTitle>
-                    <CardDescription>
-                      גלויים לך בלבד עד שתלחץ על הצגה לקבוצה.
-                    </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2">
                     {myPrivateGoals.length === 0 ? (
                       <p className="text-sm text-ink-secondary">
-                        אין יעדים פרטיים ממתינים אצל {getParticipantName(actingParticipant)}.
+                        אין עוד יעדים אישיים לשיתוף.
                       </p>
                     ) : (
                       myPrivateGoals.map((pg) => (
@@ -1230,9 +1327,9 @@ function TableWorkspace() {
                                     }}
                                   >
                                     <Share2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                                    <span>הצג לכולם</span>
+                                    <span>שיתוף בשולחן</span>
                                   </Button>
-                                ) : canJoinProposal ? (
+                                ) : hasProposal ? (
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -1241,11 +1338,9 @@ function TableWorkspace() {
                                     }}
                                   >
                                     <GitMerge className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                                    <span>יש לי דומה</span>
+                                    <span>צירוף להצעה</span>
                                   </Button>
-                                ) : (
-                                  <span className="text-xs text-ink-secondary">ממתין לתורך בסבב</span>
-                                )}
+                                ) : null}
 
                                 <div className="flex items-center gap-1">
                                   <Button
@@ -1281,20 +1376,15 @@ function TableWorkspace() {
               ) : null}
             </div>
 
-            {/* שמאל: רשימת תיבות היעד האחוד של השולחן */}
-            <div className="lg:col-span-6">
+            {/* היעדים המשותפים שכבר נשמרו */}
+            {groupGoals.length > 0 && (
+            <div>
               <Card>
                 <CardHeader>
-                  <CardTitle>יעדים אחודים של השולחן ({groupGoals.length})</CardTitle>
-                  <CardDescription>
-                    לחיצה על יעד מרחיבה את הניסוחים שהרכיבו אותו (עם אפשרות החזרה לפרטי או העברה).
-                  </CardDescription>
+                  <CardTitle>היעדים המשותפים ({groupGoals.length})</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2.5">
-                  {groupGoals.length === 0 ? (
-                    <p className="text-sm text-ink-secondary">טרם נשמרו יעדים אחודים בשולחן.</p>
-                  ) : (
-                    groupGoals.map((gg, idx) => {
+                  {groupGoals.map((gg, idx) => {
                       const members = personalGoals.filter(
                         (pg) => pg.group_unified_goal_id === gg.id,
                       );
@@ -1307,7 +1397,7 @@ function TableWorkspace() {
                           <div className="space-y-3">
                             {isFacilitator ? (
                               editingUnifiedId === gg.id ? (
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap items-end gap-2">
                                   <Input
                                     value={editingUnifiedTitle}
                                     onChange={(e) => setEditingUnifiedTitle(e.target.value)}
@@ -1377,7 +1467,8 @@ function TableWorkspace() {
                                               void handleMoveGoalToUnified(mr, e.target.value);
                                             }
                                           }}
-                                          className="h-8 rounded-lg border border-border-subtle bg-surface px-2 text-xs text-ink-primary"
+                                          aria-label="העברה ליעד משותף אחר"
+                                          className="min-h-11 rounded-lg border border-border-subtle bg-surface px-2 text-sm text-ink-primary"
                                         >
                                           <option value="">העבר ליעד אחוד אחר...</option>
                                           {groupGoals
@@ -1397,12 +1488,49 @@ function TableWorkspace() {
                           </div>
                         </CompactGoalRow>
                       );
-                    })
-                  )}
+                    })}
                 </CardContent>
               </Card>
             </div>
+            )}
           </div>
+          {isFacilitator && (
+            <details className="table-details">
+              <summary>סדר התורות<ChevronDown aria-hidden="true" /></summary>
+              <div className="space-y-3 px-4 pb-4">
+                <Button size="sm" variant="outline" onClick={() => void handleToggleOpenRoundMode()}>
+                  {tableRow.open_round_mode ? 'חזרה לסבב לפי תור' : 'פתיחת סבב חופשי'}
+                </Button>
+                <p className="text-sm text-ink-secondary">בחירת המשתתף שיציג עכשיו</p>
+                <div className="flex flex-wrap gap-2">
+                  {participants.map((p) => {
+                    const isTurn = activeTurnParticipant?.id === p.id;
+                    const doneRound = p.presented_in_round >= tableRow.round_number;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          void handleGrantManualTurn(p.id);
+                        }}
+                        className={`flex min-h-11 max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm transition ${
+                          isTurn
+                            ? 'border-action-primary bg-action-primary font-medium text-on-canopy'
+                            : doneRound
+                              ? 'border-success-border bg-success-soft text-success-ink'
+                              : 'border-border-subtle bg-surface text-ink-primary hover:border-action-primary'
+                        }`}
+                      >
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{getParticipantName(p)}</span>
+                        <span className="text-xs opacity-80">({privateCounts[p.id] ?? 0})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </details>
+          )}
+
         </div>
       ) : null}
 
@@ -1411,42 +1539,68 @@ function TableWorkspace() {
       {/* ===================================================================== */}
       {tableRow.current_stage === 3 ? (
         <div className="space-y-4">
+          {/* למשתתף (או מנחה הפועל בשם משתתף ללא טלפון): ממשק ההצבעה או צפייה בתוצאות לאחר נעילה */}
+          {actingParticipant && (!isFacilitator || (proxy && !tableRow.voting_locked)) ? (
+            <Card className={isFacilitator ? '' : 'mx-auto max-w-2xl'}>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="h-5 w-5 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
+                  <CardTitle>
+                    {tableRow.voting_locked
+                      ? 'תוצאות ההצבעה בשולחן'
+                      : `הצבעה אישית – ${getParticipantName(actingParticipant)}`}
+                  </CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                {tableRow.voting_locked && !isFacilitator ? (
+                  <div className="space-y-2.5">
+                    {rankedResults.goals.map((g) => (
+                      <CompactGoalRow
+                        key={g.id}
+                        title={`${g.rank}. ${g.title}`}
+                        primaryMetric={`${g.totalPoints} נק׳ • ${g.votersCount} מצביעים`}
+                      >
+                        <div className="flex flex-wrap gap-1.5">
+                          <StrengthBadge level={g.strengthLevel} />
+                          {g.votes
+                            .slice()
+                            .sort((a, b) => b.points - a.points)
+                            .map((v) => (
+                              <StatusBadge key={v.voterParticipantId} tone="neutral">
+                                {v.voterName}: {v.points} נק׳
+                              </StatusBadge>
+                            ))}
+                        </div>
+                      </CompactGoalRow>
+                    ))}
+                  </div>
+                ) : (
+                  <MobileVotingPanel
+                    key={actingParticipant.id}
+                    goals={votableGoals}
+                    requiredVotesCount={eventRow.votes_per_participant}
+                    selectedGoalIds={selectedVoteIds}
+                    onChangeSelectedGoalIds={setSelectedVoteIds}
+                    onSubmitBallot={handleSubmitBallot}
+                    votingLocked={tableRow.voting_locked}
+                    submitting={submittingBallot}
+                    error={ballotError}
+                    alreadySubmitted={savedVoteIds.length > 0}
+                    hasUnsavedChanges={JSON.stringify(savedVoteIds) !== JSON.stringify(selectedVoteIds)}
+                    actingParticipantName={getParticipantName(actingParticipant)}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+
           {/* למנחה: בקרת הצבעה ותוצאות השולחן */}
           {isFacilitator ? (
             <Card>
               <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <CardTitle>
-                      תוצאות ההצבעה בשולחן ({uniqueVoterIds.size} מתוך {participants.length} הצביעו)
-                    </CardTitle>
-                    <CardDescription>
-                      {eventRow.advancing_goals_per_group} היעדים המובילים עולים אוטומטית לשלב 4 בעת
-                      נעילת ההצבעה.
-                    </CardDescription>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant={tableRow.voting_locked ? 'outline' : 'primary'}
-                      onClick={() => {
-                        void handleToggleVotingLock();
-                      }}
-                    >
-                      {tableRow.voting_locked ? (
-                        <>
-                          <Unlock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                          <span>פתח הצבעה מחדש</span>
-                        </>
-                      ) : (
-                        <>
-                          <Lock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                          <span>נעל הצבעה והצג תוצאות</span>
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </div>
+                <CardTitle>דירוג היעדים בשולחן</CardTitle>
+                <CardDescription>עד {eventRow.advancing_goals_per_group} יעדים יעלו לאיחוד בין השולחנות.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 {rankedResults.hasTieAtCutoff ? (
@@ -1460,17 +1614,10 @@ function TableWorkspace() {
                   <CompactGoalRow
                     key={g.id}
                     title={`${g.rank}. ${g.title}`}
-                    primaryMetric={`${g.totalPoints} נק׳ • ${g.votersCount} מצביעים`}
-                    leadingControl={
-                      <div className="flex items-center gap-2">
-                        <StrengthBadge level={g.strengthLevel} />
-                        {g.advancesToStage4 ? (
-                          <StatusBadge tone="primary">עולה לשלב 4</StatusBadge>
-                        ) : null}
-                      </div>
-                    }
+                    primaryMetric={`${g.totalPoints} נק׳ · ${g.votersCount} מצביעים${g.advancesToStage4 ? ' · עולה לשלב 4' : ''}`}
                   >
                     <div className="space-y-3">
+                      <StrengthBadge level={g.strengthLevel} />
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-xs text-ink-secondary">
                           מציעים: {g.authors.map((a) => a.name).join(', ') || 'ללא'}
@@ -1489,7 +1636,7 @@ function TableWorkspace() {
                         </Button>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+                      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-7">
                         {Array.from(
                           { length: rankedResults.maxPointsPerVote },
                           (_, i) => rankedResults.maxPointsPerVote - i,
@@ -1523,61 +1670,6 @@ function TableWorkspace() {
             </Card>
           ) : null}
 
-          {/* למשתתף (או מנחה הפועל בשם משתתף ללא טלפון): ממשק ההצבעה או צפייה בתוצאות לאחר נעילה */}
-          {actingParticipant && (!tableRow.voting_locked || !isFacilitator) ? (
-            <Card className={isFacilitator ? '' : 'mx-auto max-w-2xl'}>
-              <CardHeader>
-                <div className="flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5 text-action-primary" strokeWidth={1.75} aria-hidden="true" />
-                  <CardTitle>
-                    {tableRow.voting_locked
-                      ? 'תוצאות ההצבעה בשולחן'
-                      : `הצבעה אישית – ${getParticipantName(actingParticipant)}`}
-                  </CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {tableRow.voting_locked && !isFacilitator ? (
-                  <div className="space-y-2.5">
-                    {rankedResults.goals.map((g) => (
-                      <CompactGoalRow
-                        key={g.id}
-                        title={`${g.rank}. ${g.title}`}
-                        primaryMetric={`${g.totalPoints} נק׳ • ${g.votersCount} מצביעים`}
-                        leadingControl={<StrengthBadge level={g.strengthLevel} />}
-                      >
-                        <div className="flex flex-wrap gap-1.5">
-                          {g.votes
-                            .slice()
-                            .sort((a, b) => b.points - a.points)
-                            .map((v) => (
-                              <StatusBadge key={v.voterParticipantId} tone="neutral">
-                                {v.voterName}: {v.points} נק׳
-                              </StatusBadge>
-                            ))}
-                        </div>
-                      </CompactGoalRow>
-                    ))}
-                  </div>
-                ) : (
-                  <MobileVotingPanel
-                    key={actingParticipant.id}
-                    goals={votableGoals}
-                    requiredVotesCount={eventRow.votes_per_participant}
-                    selectedGoalIds={selectedVoteIds}
-                    onChangeSelectedGoalIds={setSelectedVoteIds}
-                    onSubmitBallot={handleSubmitBallot}
-                    votingLocked={tableRow.voting_locked}
-                    submitting={submittingBallot}
-                    error={ballotError}
-                    alreadySubmitted={savedVoteIds.length > 0}
-                    hasUnsavedChanges={JSON.stringify(savedVoteIds) !== JSON.stringify(selectedVoteIds)}
-                    actingParticipantName={getParticipantName(actingParticipant)}
-                  />
-                )}
-              </CardContent>
-            </Card>
-          ) : null}
         </div>
       ) : null}
 

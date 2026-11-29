@@ -68,7 +68,7 @@ function SortableBallotItem({
     <div
       ref={setNodeRef}
       style={style}
-      className={`flex items-center gap-2.5 rounded-xl border bg-surface p-3 ${
+      className={`grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-xl border bg-surface p-3 sm:flex ${
         isDragging ? 'border-action-primary opacity-70 shadow-md' : 'border-border-subtle'
       }`}
     >
@@ -78,21 +78,21 @@ function SortableBallotItem({
         {...listeners}
         disabled={disabled}
         className="inline-flex size-11 shrink-0 touch-none cursor-grab items-center justify-center rounded text-ink-secondary hover:bg-panel active:cursor-grabbing"
-        aria-label="גרור לשינוי סדר"
+        aria-label="גרירה לשינוי הסדר"
       >
         <GripVertical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
       </button>
 
-      <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-action-primary px-2 py-1 text-center text-on-canopy">
-        <span className="text-xs font-semibold">מקום {rankIndex + 1}</span>
+      <div className="flex w-fit shrink-0 flex-col items-center rounded-lg bg-action-primary px-2 py-1 text-center text-on-canopy">
+        <span className="text-xs font-semibold">מס׳ {rankIndex + 1}</span>
         <span className="text-xs opacity-90">{points} נק׳</span>
       </div>
 
-      <div className="min-w-0 flex-1 break-words text-[16px] font-medium leading-snug text-ink-primary">
+      <div className="col-span-3 row-start-1 min-w-0 flex-1 break-words text-[16px] font-medium leading-snug text-ink-primary">
         {title}
       </div>
 
-      <div className="flex shrink-0 flex-col gap-1">
+      <div className="flex shrink-0 gap-1 sm:flex-col">
         <button
           type="button"
           disabled={disabled || rankIndex === 0}
@@ -195,7 +195,7 @@ export function MobileVotingPanel({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <StatusBadge tone={alreadySubmitted && !hasUnsavedChanges ? 'success' : 'primary'}>
             {alreadySubmitted && !hasUnsavedChanges
               ? `הצבעה נשמרה עבור ${actingParticipantName}`
@@ -206,9 +206,7 @@ export function MobileVotingPanel({
 
         <InfoPopover label="הוראות הצבעה" title="איך מצביעים?">
           <p>
-            סמנו תחילה {effectiveRequired} יעדים בצ׳קבוקס הממוספר, ולאחר מכן עברו ללשונית סידור
-            הדירוג וגררו לפי סדר העדיפות (מקום 1 מעניק {effectiveRequired} נקודות, האחרון נקודה
-            אחת).
+            בוחרים יעדים ומסדרים אותם בעזרת החצים או בגרירה. המקום הראשון מקבל {effectiveRequired} נקודות והאחרון נקודה אחת.
           </p>
         </InfoPopover>
       </div>
@@ -227,15 +225,15 @@ export function MobileVotingPanel({
         <Tabs.List className="grid w-full grid-cols-2 rounded-xl border border-border-subtle bg-panel p-1">
           <Tabs.Trigger
             value="select"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-soft data-[state=active]:text-action-primary data-[state=active]:ring-1 data-[state=active]:ring-action-border"
+            className="min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-soft data-[state=active]:text-action-primary data-[state=active]:ring-1 data-[state=active]:ring-action-border"
           >
-            1. בחירת יעדים ({selectedGoalIds.length}/{effectiveRequired})
+            בחירת יעדים
           </Tabs.Trigger>
           <Tabs.Trigger
             value="reorder"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-soft data-[state=active]:text-action-primary data-[state=active]:ring-1 data-[state=active]:ring-action-border"
+            className="min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary transition data-[state=active]:bg-action-soft data-[state=active]:text-action-primary data-[state=active]:ring-1 data-[state=active]:ring-action-border"
           >
-            2. סידור דירוג ושליחה
+            דירוג ושליחה
           </Tabs.Trigger>
         </Tabs.List>
 
@@ -245,7 +243,6 @@ export function MobileVotingPanel({
             const rankIdx = selectedGoalIds.indexOf(g.id);
             const isSelected = rankIdx !== -1;
             const rankNum = rankIdx + 1;
-            const points = effectiveRequired - rankIdx;
 
             return (
               <CompactGoalRow
@@ -266,12 +263,7 @@ export function MobileVotingPanel({
                     aria-label={isSelected ? `בטל בחירת ${g.title}` : `בחר את ${g.title}`}
                   >
                     {isSelected ? (
-                      <>
-                        <span className="leading-none">{rankNum}</span>
-                        <span className="text-[13px] font-normal leading-none opacity-90">
-                          {points}
-                        </span>
-                      </>
+                      <span className="leading-none">{rankNum}</span>
                     ) : (
                       '.'
                     )}
@@ -297,7 +289,7 @@ export function MobileVotingPanel({
           })}
           {effectiveRequired > 0 && selectedGoalIds.length === effectiveRequired ? (
             <Button className="w-full" onClick={() => setSubStep('reorder')}>
-              <span>נבחרו {effectiveRequired} יעדים – המשך לסידור הדירוג</span>
+              <span>המשך לדירוג</span>
             </Button>
           ) : null}
 
@@ -307,7 +299,7 @@ export function MobileVotingPanel({
           {selectedGoalIds.length === 0 ? (
             <Card>
               <CardContent className="p-4 text-center text-sm text-ink-secondary">
-                סמן יעדים בלשונית הראשונה כדי לסדר את הדירוג שלהם כאן.
+                כדי להתחיל בדירוג, חוזרים לבחירת היעדים.
               </CardContent>
             </Card>
           ) : (
@@ -342,7 +334,7 @@ export function MobileVotingPanel({
               {error ? <p role="alert" className="text-sm text-danger-ink">{error}</p> : null}
               <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-border-subtle bg-surface pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 <Button variant="outline" onClick={() => setSubStep('select')}>
-                  חזור לבחירה
+                  חזרה לבחירה
                 </Button>
                 <Button
                   className="flex-1"
@@ -355,7 +347,7 @@ export function MobileVotingPanel({
                   <Send className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
                   <span>
                     {selectedGoalIds.length === effectiveRequired
-                      ? `שלח הצבעה (${actingParticipantName})`
+                      ? 'שליחת הדירוג'
                       : `בחר עוד ${effectiveRequired - selectedGoalIds.length} יעדים`}
                   </span>
                 </Button>

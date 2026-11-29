@@ -21,35 +21,45 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
   return (
     <div className="min-h-screen bg-page text-ink-primary">
       <header className="border-b-[3px] border-clay bg-canopy text-on-canopy print:hidden">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link
             to="/"
             aria-label="יעדים קהילתיים – דף הבית"
-            className="flex items-center gap-2.5 text-on-canopy hover:opacity-90"
+            className="flex shrink-0 items-center gap-2 text-on-canopy hover:opacity-90"
           >
             <img src={`${import.meta.env.BASE_URL}brand/mark.svg?v=3`} alt="" width={38} height={38} className="rounded-[10px] ring-1 ring-on-canopy/15" />
             <span className="text-base font-semibold text-on-canopy">יעדים קהילתיים</span>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0">
             {user && profile ? (
-              <div className="flex items-center flex-wrap gap-2">
-                <div className="break-words text-sm font-medium text-on-canopy">
-                  {profile.display_name_he}
-                </div>
-                {roleBadgeLabel ? (
-                  <StatusBadge
-                    tone={profile.system_role === 'super_admin' ? 'primary' : 'neutral'}
-                    icon={
-                      profile.system_role === 'super_admin' ? (
-                        <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                      ) : undefined
-                    }
+              <div className="flex items-center justify-end gap-2">
+                <div className="flex min-w-0 flex-col items-start sm:flex-row sm:items-center sm:gap-2">
+                  <div
+                    title={profile.display_name_he}
+                    className="max-w-full min-w-0 truncate text-sm font-medium text-on-canopy"
                   >
-                    {roleBadgeLabel}
-                  </StatusBadge>
-                ) : null}
+                    {profile.display_name_he}
+                  </div>
+                  {roleBadgeLabel ? (
+                    <StatusBadge
+                      className="shrink-0"
+                      tone={profile.system_role === 'super_admin' ? 'primary' : 'neutral'}
+                      icon={
+                        profile.system_role === 'super_admin' ? (
+                          <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        ) : undefined
+                      }
+                    >
+                      {roleBadgeLabel}
+                    </StatusBadge>
+                  ) : null}
+                </div>
+
                 <Button
+                  aria-label="התנתקות"
+                  title="התנתקות"
+                  className="shrink-0 border-on-canopy/30 bg-transparent px-2.5 text-on-canopy hover:bg-canopy"
                   variant="outline"
                   size="sm"
                   onClick={() => {
@@ -57,7 +67,7 @@ export function AppShell({ connection, activeRoleLabel, children }: AppShellProp
                   }}
                 >
                   <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>התנתק</span>
+                  <span className="hidden sm:inline">התנתקות</span>
                 </Button>
               </div>
             ) : null}

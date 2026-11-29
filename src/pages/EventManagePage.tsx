@@ -84,7 +84,7 @@ export function EventManagePage() {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <p role="status">בודק התחברות...</p>;
-  if (!user) return <Navigate to={'/sign-in?' + new URLSearchParams({ next: location.pathname })} replace />;
+  if (!user) return <Navigate to={'/sign-in?' + new URLSearchParams({ next: location.pathname + location.search })} replace />;
   return <EventManage key={JSON.stringify([eventId, user?.id])} />;
 }
 
@@ -93,7 +93,10 @@ function EventManage() {
   const navigate = useNavigate();
   const { user, profile, loading: authLoading } = useAuth();
 
-  const [activeTab, setActiveTab] = React.useState<'tables' | 'participants' | 'stage4' | 'settings'>('tables');
+  const location = useLocation();
+  const [activeTab, setActiveTab] = React.useState<'tables' | 'participants' | 'stage4' | 'settings'>(
+    () => new URLSearchParams(location.search).get('tab') === 'stage4' ? 'stage4' : 'tables',
+  );
   const [loading, setLoading] = React.useState(true);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [toastMsg, setToastMsg] = React.useState<string | null>(null);
@@ -1433,7 +1436,7 @@ function EventManage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* עמודה ימנית: הצעה לאיחוד בין-קבוצתי + מאגר עולים מהקבוצות */}
             <div className="space-y-4 lg:col-span-6">
-              <Card>
+              {stage4ProposalGoals.length > 0 && <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between gap-2">
                     <CardTitle>הצעה לאיחוד בין-קבוצתי ({stage4ProposalGoals.length})</CardTitle>
@@ -1446,11 +1449,6 @@ function EventManage() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {stage4ProposalGoals.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-border-subtle p-4 text-center text-sm text-ink-secondary">
-                      בחר יעדים מהמאגר למטה כדי לפתוח איחוד בין-קבוצתי.
-                    </p>
-                  ) : (
                     <div className="space-y-2">
                       {stage4ProposalGoals.map((g) => {
                         const tbl = tableMap.get(g.table_id);
@@ -1487,13 +1485,10 @@ function EventManage() {
                         );
                       })}
                     </div>
-                  )}
 
                   <form onSubmit={handleSaveStage4UnifiedGoal} className="space-y-2.5 border-t border-border-subtle pt-3">
-                    <label className="block text-sm font-medium text-ink-primary">
-                      כותרת היעד האחוד הסופי
-                    </label>
                     <Textarea
+                      label="הנוסח המשותף לשולחנות"
                       rows={2}
                       value={stage4TitleInput}
                       onChange={(e) => setStage4TitleInput(e.target.value)}
@@ -1510,12 +1505,13 @@ function EventManage() {
                     </Button>
                   </form>
                 </CardContent>
-              </Card>
+              </Card>}
 
               {/* מאגר היעדים שעלו מהשולחנות */}
               <Card>
                 <CardHeader>
-                  <CardTitle>מאגר היעדים שעלו מהשולחנות ({stage4UnassignedGoals.length})</CardTitle>
+                  <CardTitle>יעדים מהשולחנות ({stage4UnassignedGoals.length})</CardTitle>
+                  <CardDescription>בוחרים יעד מהמאגר ומצרפים אליו יעדים דומים משולחנות אחרים.</CardDescription>
                   <div className="flex flex-col gap-2 pt-2 sm:flex-row">
                     <div className="relative flex-1">
                       <Input
@@ -1526,6 +1522,7 @@ function EventManage() {
                       />
                     </div>
                     <select
+                      aria-label="סינון לפי שולחן"
                       value={stage4TableFilter}
                       onChange={(e) => setStage4TableFilter(e.target.value)}
                       className="h-10 rounded-lg border border-border-subtle bg-surface px-3 text-sm text-ink-primary"
@@ -1626,7 +1623,7 @@ function EventManage() {
                     <EmptyState
                       icon={<Search className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
                       title="טרם נשמרו יעדים אחודים סופיים"
-                      description="בחר יעדים מהמאגר ושמור את היעד האחוד הראשון מימין."
+                      description="היעדים המשותפים יופיעו כאן אחרי השמירה."
                     />
                   ) : (
                     computedInterGoals.map((ig, index) => (

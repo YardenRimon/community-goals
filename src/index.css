@@ -77,3 +77,47 @@
     cursor: pointer;
   }
 }
+
+@layer components {
+  .table-workspace button {
+    overflow-wrap: normal;
+    text-wrap: pretty;
+  }
+
+  .table-workspace button svg {
+    flex-shrink: 0;
+  }
+
+  .table-heading {
+    @apply text-xl font-semibold leading-snug text-action-primary;
+    text-wrap: pretty;
+  }
+
+  .table-link {
+    @apply inline-flex min-h-11 items-center font-medium text-action-primary underline underline-offset-4;
+  }
+
+  .table-select {
+    @apply block min-h-11 w-full rounded-lg border border-border-control bg-surface px-2 text-base;
+  }
+
+  .table-details {
+    @apply rounded-xl border border-border-subtle bg-surface;
+  }
+
+  .table-details > summary {
+    @apply flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 font-medium;
+  }
+
+  .table-details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .table-details > summary svg {
+    @apply size-4 shrink-0;
+  }
+
+  .table-details[open] > summary svg {
+    transform: rotate(180deg);
+  }
+}
